@@ -25,6 +25,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "lyco-config"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror",
+ "toml",
+]
+
+[[package]]
+name = "lyco-rollback"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror",
+]
+
+[[package]]
 name = "lyco-ui"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,11 @@
+[package]
+name = "lyco-config"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Lyco TOML configuration: default dev.lain42.top/relay/v1, opt-in telemetry for free models, and permission profiles"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+toml = "0.8"

@@ -1,3 +1,3 @@
 [workspace]
-members = ["lyco-ui"]
+members = ["lyco-ui", "lyco-config", "lyco-rollback"]
 resolver = "2"
