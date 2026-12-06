@@ -4,11 +4,16 @@
 //! - 极简建筑美学初始欢迎页（只展示必要信息，三断点自适应）
 
 pub mod brand;
+pub mod i18n;
 pub mod lily;
 pub mod qr;
 pub mod welcome;
 
 pub use brand::BrandConfig;
+pub use i18n::{
+    I18nCatalog, Locale, LocalePreference, active_locale, detect_host_locale, runtime_preference,
+    set_runtime_preference,
+};
 pub use lily::{LilyCanvas, LilyStyle, render_lily};
 pub use qr::{QrOptions, render_qr};
 pub use welcome::{SessionSummary, WelcomeLayout, render_qr_card, render_welcome};

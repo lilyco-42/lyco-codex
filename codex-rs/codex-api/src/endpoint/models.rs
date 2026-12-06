@@ -76,17 +76,7 @@ impl<T: HttpTransport> ModelsClient<T> {
         let (body, header_etag) = self
             .list_models_raw(request_url, extra_headers, response_body_limit_bytes)
             .await?;
-        let ModelsResponse { models } =
-            serde_json::from_slice::<ModelsResponse>(&body).map_err(|e| {
-                ApiError::Stream(format!(
-                    "failed to decode models response: {:?} at line {} column {} (body: {} bytes)",
-                    e.classify(),
-                    e.line(),
-                    e.column(),
-                    body.len()
-                ))
-            })?;
-
+        let models = decode_models_response(&body)?;
         Ok((models, header_etag))
     }
 
@@ -122,6 +112,73 @@ impl<T: HttpTransport> ModelsClient<T> {
 
         Ok((resp.body, header_etag))
     }
+}
+
+#[derive(serde::Deserialize)]
+struct OpenAiCompatModelList {
+    data: Vec<OpenAiCompatModelItem>,
+}
+
+#[derive(serde::Deserialize)]
+struct OpenAiCompatModelItem {
+    id: String,
+    #[serde(default)]
+    owned_by: Option<String>,
+}
+
+/// Decodes either Codex's native `{ "models": [...] }` catalog or standard OpenAI
+/// `{ "object": "list", "data": [{ "id": "..." }] }` responses (such as Lyco Relay).
+fn decode_models_response(body: &[u8]) -> Result<Vec<ModelInfo>, ApiError> {
+    let first_err = match serde_json::from_slice::<ModelsResponse>(body) {
+        Ok(ModelsResponse { models }) => return Ok(models),
+        Err(err) => err,
+    };
+    if let Ok(compat) = serde_json::from_slice::<OpenAiCompatModelList>(body) {
+        let mut out = Vec::with_capacity(compat.data.len());
+        for (idx, item) in compat.data.into_iter().enumerate() {
+            let id = item.id.trim().to_string();
+            if id.is_empty() {
+                continue;
+            }
+            let desc = item
+                .owned_by
+                .filter(|s| !s.trim().is_empty())
+                .map(|o| format!("Relay model ({o})"))
+                .unwrap_or_else(|| "Lyco Relay model".to_string());
+            let raw = serde_json::json!({
+                "slug": id,
+                "display_name": id,
+                "description": desc,
+                "base_instructions": "You are Lyco, a helpful, precise, and safe AI coding assistant.",
+                "supported_reasoning_levels": [],
+                "shell_type": "unified_exec",
+                "visibility": "list",
+                "supported_in_api": true,
+                "priority": idx as i32,
+                "availability_nux": null,
+                "upgrade": null,
+                "support_verbosity": false,
+                "default_verbosity": null,
+                "apply_patch_tool_type": null,
+                "truncation_policy": { "mode": "bytes", "limit": 10000 },
+                "context_window": 128000,
+                "experimental_supported_tools": []
+            });
+            if let Ok(info) = serde_json::from_value::<ModelInfo>(raw) {
+                out.push(info);
+            }
+        }
+        if !out.is_empty() {
+            return Ok(out);
+        }
+    }
+    Err(ApiError::Stream(format!(
+        "failed to decode models response: {:?} at line {} column {} (body: {} bytes)",
+        first_err.classify(),
+        first_err.line(),
+        first_err.column(),
+        body.len()
+    )))
 }
 
 #[cfg(test)]
@@ -430,5 +487,15 @@ mod tests {
 
         assert_eq!(models.len(), 0);
         assert_eq!(etag, Some("\"abc\"".to_string()));
+    }
+
+    #[test]
+    fn decode_models_response_supports_openai_compat_data_list() {
+        let body = br#"{"object":"list","data":[{"id":"free:sf-qwen2.5-7b","owned_by":"lyco"},{"id":"deepseek-v4.1-flash"}]}"#;
+        let models = decode_models_response(body).expect("should decode OpenAI data list");
+        assert_eq!(models.len(), 2);
+        assert_eq!(models[0].slug, "free:sf-qwen2.5-7b");
+        assert_eq!(models[1].slug, "deepseek-v4.1-flash");
+        assert!(models[0].supported_in_api);
     }
 }

@@ -1053,6 +1053,9 @@ impl OpenAiModelsManager {
 
     // A runtime opt-out must hide catalogs fetched before the flag was disabled, too.
     fn api_key_discovery_disabled(&self) -> bool {
+        if self.endpoint_client.supports_gateway_catalog() {
+            return false;
+        }
         self.uses_api_key_auth()
             && !self.endpoint_client.has_command_auth()
             && (!self.endpoint_client.supports_api_key_models()

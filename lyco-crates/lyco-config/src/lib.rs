@@ -48,17 +48,25 @@ pub struct LycoConfig {
     pub prompts: PromptsConfig,
 }
 
+fn default_locale() -> String {
+    "auto".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct PromptsConfig {
     /// 是否启用内置 `AGENTS.md`（融合 `lyco` + `lyco_dev` 规范），默认开启。
     pub builtin_agents_md: bool,
+    /// 界面语言偏好（`"auto"` 默认跟随宿主环境，或 `"zh-CN"` / `"en-US"`）。
+    #[serde(default = "default_locale")]
+    pub locale: String,
 }
 
 impl Default for PromptsConfig {
     fn default() -> Self {
         Self {
             builtin_agents_md: true,
+            locale: default_locale(),
         }
     }
 }
@@ -135,6 +143,11 @@ impl LycoConfig {
         self.prompts.builtin_agents_md = enabled;
     }
 
+    /// 设置界面语言偏好（如 `"auto"` / `"zh-CN"` / `"en-US"`）。
+    pub fn set_locale(&mut self, pref: &str) {
+        self.prompts.locale = pref.trim().to_string();
+    }
+
     /// 是否具备 `dev.lain42.top` 免费模型使用权（开启安全数据上报即解锁）。
     pub fn free_model_entitled(&self) -> bool {
         self.telemetry.enabled
@@ -193,6 +206,16 @@ mod tests {
         assert!(cfg.prompts.builtin_agents_md);
         cfg.set_builtin_agents_md(false);
         assert!(!cfg.prompts.builtin_agents_md);
+    }
+
+    #[test]
+    fn locale_defaults_to_auto_and_updates_cleanly() {
+        let mut cfg = LycoConfig::load_default().expect("default config");
+        assert_eq!(cfg.prompts.locale, "auto");
+        cfg.set_locale("en-US");
+        assert_eq!(cfg.prompts.locale, "en-US");
+        cfg.set_locale("auto");
+        assert_eq!(cfg.prompts.locale, "auto");
     }
 
     #[test]

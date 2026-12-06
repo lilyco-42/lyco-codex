@@ -1,0 +1,92 @@
+name: Release Lyco Cross-Platform (cargo-binstall)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-lyco-lite:
+    name: Build lyco (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+            archive: tar.gz
+            use_zigbuild: true
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-latest
+            archive: tar.gz
+            use_zigbuild: true
+          - target: x86_64-apple-darwin
+            os: macos-15
+            archive: tar.gz
+            use_zigbuild: false
+          - target: aarch64-apple-darwin
+            os: macos-15
+            archive: tar.gz
+            use_zigbuild: false
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            archive: zip
+            use_zigbuild: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: mlugg/setup-zig@v2
+        if: matrix.use_zigbuild
+      - uses: cargo-bins/cargo-binstall@main
+        if: matrix.use_zigbuild
+      - name: Install cargo-zigbuild
+        if: matrix.use_zigbuild
+        run: cargo binstall -y cargo-zigbuild
+      - name: Build release binary (zigbuild)
+        if: matrix.use_zigbuild
+        working-directory: lyco-crates
+        run: cargo zigbuild --release --target ${{ matrix.target }} --bin lyco
+      - name: Build release binary (native)
+        if: ${{ !matrix.use_zigbuild }}
+        working-directory: lyco-crates
+        run: cargo build --release --target ${{ matrix.target }} --bin lyco
+      - name: Package tarball (Unix)
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "lyco-crates/target/${{ matrix.target }}/release/lyco" dist/lyco
+          tar -czf "lyco-${{ matrix.target }}.tar.gz" -C dist lyco
+      - name: Package zip (Windows)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "lyco-crates/target/${{ matrix.target }}/release/lyco.exe" dist/lyco.exe
+          Compress-Archive -Path dist/lyco.exe -DestinationPath "lyco-${{ matrix.target }}.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lyco-${{ matrix.target }}
+          path: lyco-${{ matrix.target }}.${{ matrix.archive }}
+
+  publish-release:
+    needs: build-lyco-lite
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true

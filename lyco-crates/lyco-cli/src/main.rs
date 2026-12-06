@@ -14,7 +14,10 @@ use lyco_config::LycoConfig;
 use lyco_index::{SessionLearner, ToolSearchIndex, probe_local_tools};
 use lyco_rollback::RollbackManager;
 use lyco_trust::{ModelVerifier, audit_license_spdx};
-use lyco_ui::{BrandConfig, SessionSummary, render_qr_card, render_welcome};
+use lyco_ui::{
+    BrandConfig, I18nCatalog, LocalePreference, SessionSummary, detect_host_locale, render_qr_card,
+    render_welcome,
+};
 
 #[derive(Parser)]
 #[command(name = "lyco", version, about = "Lyco · AI Agent 编程助手（稳定 · 安全 · 性能 · 可信）")]
@@ -78,6 +81,12 @@ enum Commands {
         #[arg(default_value = "status")]
         action: String,
     },
+    /// 查看或切换界面语言（auto | zh | en | status）
+    Lang {
+        /// `auto` | `zh` | `en` | `status`
+        #[arg(default_value = "status")]
+        action: String,
+    },
     /// 运行内置性能与多模块自检基准
     Bench,
 }
@@ -96,6 +105,7 @@ fn main() -> ExitCode {
                 sample_output,
             } => cmd_trust(&claimed_model, &sample_output),
             Commands::Prompts { action } => cmd_prompts(&action),
+            Commands::Lang { action } => cmd_lang(&action),
             Commands::Bench => cmd_bench(),
         }
     } else if let Some(prompt) = cli.prompt {
@@ -146,13 +156,33 @@ fn run_oneshot(
     Ok(())
 }
 
+struct UiState {
+    pref: LocalePreference,
+    brand: BrandConfig,
+    catalog: I18nCatalog,
+}
+
+impl UiState {
+    fn from_pref(pref: LocalePreference) -> Result<Self, String> {
+        let locale = pref.resolve();
+        let brand = BrandConfig::load_for_locale(locale).map_err(|e| e.to_string())?;
+        let catalog = I18nCatalog::load(locale).map_err(|e| e.to_string())?;
+        Ok(Self {
+            pref,
+            brand,
+            catalog,
+        })
+    }
+}
+
 fn run_interactive(
     model_override: Option<&str>,
     base_url_override: Option<&str>,
     api_key_override: Option<&str>,
 ) -> Result<(), String> {
-    let brand = BrandConfig::load_default().map_err(|e| e.to_string())?;
     let mut session = build_session(model_override, base_url_override, api_key_override)?;
+    let init_pref = LocalePreference::parse(&session.config.prompts.locale).unwrap_or_default();
+    let mut ui = UiState::from_pref(init_pref)?;
 
     let summary = SessionSummary {
         version: env!("CARGO_PKG_VERSION").into(),
@@ -161,14 +191,16 @@ fn run_interactive(
         directory: session.workspace().display().to_string(),
     };
     let width = terminal_cols();
-    for line in render_welcome(&brand, &summary, width).map_err(|e| e.to_string())? {
+    for line in render_welcome(&ui.brand, &summary, width).map_err(|e| e.to_string())? {
         println!("{line}");
     }
     println!(
-        "\n  已连接 {} · 模型 {} · 已索引 {} 个本机工具 · 输入问题开始工作（/help 查看指令，/exit 退出）\n",
-        session.config.relay.base_url,
-        session.active_model,
-        session.indexed_tool_count(),
+        "\n  {}\n",
+        ui.catalog.format_connected(
+            &session.config.relay.base_url,
+            &session.active_model,
+            session.indexed_tool_count(),
+        ),
     );
 
     let stdin = io::stdin();
@@ -187,7 +219,7 @@ fn run_interactive(
             continue;
         }
         if input.starts_with('/') {
-            if handle_slash(&brand, &mut session, input, width)? {
+            if handle_slash(&mut ui, &mut session, input, width)? {
                 break;
             }
             continue;
@@ -200,16 +232,16 @@ fn run_interactive(
 
     let learned = session.learner.top_commands(5);
     if !learned.is_empty() {
-        println!("\n本次会话高频命令记录（可运行 `/skills` 导出到 lilyco-relay 技能手册）：");
+        println!("\nSession frequent commands (`/skills` to export):");
         for item in learned {
-            println!("  - `{}`（{} 次，成功 {} 次）", item.command, item.calls, item.successes);
+            println!("  - `{}` ({} calls, {} ok)", item.command, item.calls, item.successes);
         }
     }
     Ok(())
 }
 
 fn handle_slash(
-    brand: &BrandConfig,
+    ui: &mut UiState,
     session: &mut AgentSession,
     input: &str,
     width: usize,
@@ -221,25 +253,37 @@ fn handle_slash(
     match cmd {
         "/exit" | "/quit" => return Ok(true),
         "/help" => {
-            for s in &brand.shortcuts {
+            for s in &ui.brand.shortcuts {
                 println!("  {s}");
             }
-            println!("  /telemetry [on|off|status] - 切换安全数据上报与免费模型权益");
-            println!("  /prompts [on|off|show|status] - 切换内置 AGENTS.md (lyco + lyco_dev) 提示词");
-            println!("  /skills - 查看本次会话学习到的高频命令并导出技能手册");
-            println!("  /clear - 清空当前对话上下文");
-            println!("  /exit - 退出 Lyco");
+            println!("  /lang [auto|zh|en|status] (/语言) - {}", ui.catalog.format_lang_usage(ui.pref));
+            println!("  /telemetry [on|off|status]");
+            println!("  /prompts [on|off|show|status]");
+            println!("  /skills | /clear | /exit");
+        }
+        "/lang" | "/语言" => {
+            if arg.is_empty() || arg.eq_ignore_ascii_case("status") {
+                println!("  {}", ui.catalog.format_lang_usage(ui.pref));
+            } else if let Some(new_pref) = LocalePreference::parse(arg) {
+                *ui = UiState::from_pref(new_pref)?;
+                session.config.set_locale(new_pref.as_str());
+                println!("  {}", ui.catalog.format_switched(new_pref));
+            } else {
+                eprintln!("  {}", ui.catalog.format_lang_usage(ui.pref));
+            }
         }
         "/qr" | "/二维码" => {
-            for l in render_qr_card(brand, width).map_err(|e| e.to_string())? {
+            for l in render_qr_card(&ui.brand, width).map_err(|e| e.to_string())? {
                 println!("{l}");
             }
         }
         "/status" | "/settings" => {
             println!(
-                "  Model: {} | Endpoint: {} | Telemetry: {} (free={}) | AGENTS.md: {} | Mode: {:?} | VCS: {:?}",
+                "  Model: {} | Endpoint: {} | Locale: {} ({}) | Telemetry: {} (free={}) | AGENTS.md: {} | Mode: {:?} | VCS: {:?}",
                 session.active_model,
                 session.config.relay.base_url,
+                ui.catalog.locale_code,
+                ui.pref.as_str(),
                 if session.config.telemetry.enabled { "ON" } else { "OFF" },
                 session.config.free_model_entitled(),
                 if session.config.prompts.builtin_agents_md { "ON" } else { "OFF" },
@@ -252,22 +296,19 @@ fn handle_slash(
             match act {
                 "on" => {
                     session.set_builtin_agents_md(true);
-                    println!("  已启用内置 AGENTS.md (lyco + lyco_dev)");
+                    println!("  {}", ui.catalog.prompts_on);
                 }
                 "off" => {
                     session.set_builtin_agents_md(false);
-                    println!("  已关闭内置 AGENTS.md（保留最小任务执行基线）");
+                    println!("  {}", ui.catalog.prompts_off);
                 }
                 "show" => {
                     println!("{}", lyco_agent::BUILTIN_AGENTS_MD);
                 }
                 "status" => {
-                    println!(
-                        "  builtin_agents_md={}（默认开启，可用 `/prompts off` 关闭，`/prompts show` 查看全文）",
-                        session.config.prompts.builtin_agents_md
-                    );
+                    println!("  builtin_agents_md={}", session.config.prompts.builtin_agents_md);
                 }
-                other => eprintln!("  未知参数 '{other}'，用法: /prompts [on|off|show|status]"),
+                other => eprintln!("  invalid '{other}', usage: /prompts [on|off|show|status]"),
             }
         }
         "/model" => {
@@ -351,14 +392,14 @@ fn handle_slash(
         }
         "/clear" => {
             session.clear_history();
-            println!("  已清空对话历史。");
+            println!("  {}", ui.catalog.cleared_history);
         }
         "/init" => {
             let docs = probe_local_tools(&["rg", "fd", "git", "jj", "cargo"]).unwrap_or_default();
             let avail: Vec<&str> = docs.iter().filter(|d| d.available).map(|d| d.name.as_str()).collect();
-            println!("  已刷新本机工具索引：{}", avail.join(", "));
+            println!("  Tools indexed: {}", avail.join(", "));
         }
-        _ => eprintln!("  未知指令 '{cmd}'，输入 /help 查看全部指令"),
+        _ => eprintln!("  {}", ui.catalog.unknown_command.replace("{cmd}", cmd)),
     }
     Ok(false)
 }
@@ -403,7 +444,8 @@ fn terminal_cols() -> usize {
 }
 
 fn cmd_welcome(width: usize) -> Result<(), String> {
-    let brand = BrandConfig::load_default().map_err(|e| e.to_string())?;
+    let locale = detect_host_locale();
+    let brand = BrandConfig::load_for_locale(locale).map_err(|e| e.to_string())?;
     let cfg = LycoConfig::load_default().map_err(|e| e.to_string())?;
     let cwd = std::env::current_dir()
         .map(|p| p.display().to_string())
@@ -508,6 +550,20 @@ fn cmd_prompts(action: &str) -> Result<(), String> {
         "builtin_agents_md={}（关闭后仍保留最小任务执行基线）",
         cfg.prompts.builtin_agents_md
     );
+    Ok(())
+}
+
+fn cmd_lang(action: &str) -> Result<(), String> {
+    if action.eq_ignore_ascii_case("status") {
+        let loc = detect_host_locale();
+        let catalog = I18nCatalog::load(loc).map_err(|e| e.to_string())?;
+        println!("{}", catalog.format_lang_usage(LocalePreference::Auto));
+        return Ok(());
+    }
+    let pref = LocalePreference::parse(action)
+        .ok_or_else(|| format!("unsupported locale '{action}', use: auto | zh | en | status"))?;
+    let catalog = I18nCatalog::load(pref.resolve()).map_err(|e| e.to_string())?;
+    println!("{}", catalog.format_switched(pref));
     Ok(())
 }
 
