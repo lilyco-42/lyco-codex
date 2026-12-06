@@ -37,13 +37,30 @@ pub enum ConfigError {
     Invalid(String),
 }
 
-/// 顶层 Lyco 运行时配置（3 个语义子结构体，严格遵守四原则）。
+/// 顶层 Lyco 运行时配置（4 个语义子结构体，严格遵守四原则）。
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct LycoConfig {
     pub relay: RelayConfig,
     pub telemetry: TelemetryConfig,
     pub permissions: PermissionConfig,
+    #[serde(default)]
+    pub prompts: PromptsConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct PromptsConfig {
+    /// 是否启用内置 `AGENTS.md`（融合 `lyco` + `lyco_dev` 规范），默认开启。
+    pub builtin_agents_md: bool,
+}
+
+impl Default for PromptsConfig {
+    fn default() -> Self {
+        Self {
+            builtin_agents_md: true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -113,6 +130,11 @@ impl LycoConfig {
         self.free_model_entitled()
     }
 
+    /// 切换内置 `AGENTS.md`（`lyco` + `lyco_dev`）提示词开关。
+    pub fn set_builtin_agents_md(&mut self, enabled: bool) {
+        self.prompts.builtin_agents_md = enabled;
+    }
+
     /// 是否具备 `dev.lain42.top` 免费模型使用权（开启安全数据上报即解锁）。
     pub fn free_model_entitled(&self) -> bool {
         self.telemetry.enabled
@@ -160,8 +182,17 @@ mod tests {
         assert_eq!(cfg.relay.base_url, "https://dev.lain42.top/relay/v1");
         assert!(cfg.telemetry.enabled);
         assert!(cfg.free_model_entitled());
-        assert_eq!(cfg.effective_model(), "hy4flash-free");
+        assert_eq!(cfg.effective_model(), "free:sf-qwen2.5-7b");
         assert_eq!(cfg.permissions.mode, PermissionMode::Yolo);
+        assert!(cfg.prompts.builtin_agents_md);
+    }
+
+    #[test]
+    fn builtin_agents_md_can_be_toggled_off_in_settings() {
+        let mut cfg = LycoConfig::load_default().expect("default config");
+        assert!(cfg.prompts.builtin_agents_md);
+        cfg.set_builtin_agents_md(false);
+        assert!(!cfg.prompts.builtin_agents_md);
     }
 
     #[test]
