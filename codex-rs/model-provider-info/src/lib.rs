@@ -803,9 +803,9 @@ fn resolve_lyco_fallback_api_key(env_key: &str) -> Option<String> {
     }
     let home = std::env::var("HOME").ok()?;
     let content = std::fs::read_to_string(std::path::Path::new(&home).join(".dsh/.credentials.yaml")).ok()?;
-    for line in content.lines() {
-        let trimmed = line.trim();
-        for prefix in ["DEVLAIN42_API_KEY:", "LAIN42_API_KEY:", "LYCO_API_KEY:"] {
+    for prefix in ["DEVLAIN42_API_KEY:", "LYCO_API_KEY:", "LAIN42_API_KEY:"] {
+        for line in content.lines() {
+            let trimmed = line.trim();
             if let Some(rest) = trimmed.strip_prefix(prefix) {
                 let val = rest.trim().trim_matches('"').trim_matches('\'');
                 if !val.is_empty() {

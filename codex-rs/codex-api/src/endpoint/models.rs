@@ -149,6 +149,7 @@ fn decode_models_response(body: &[u8]) -> Result<Vec<ModelInfo>, ApiError> {
                 "slug": id,
                 "display_name": id,
                 "description": desc,
+                "base_instructions": "You are Lyco, a helpful, precise, and safe AI coding assistant.",
                 "supported_reasoning_levels": [],
                 "shell_type": "unified_exec",
                 "visibility": "list",
