@@ -1,0 +1,21 @@
+# Lyco 简体中文界面词条（外置 TOML，零硬编码）
+
+locale_code = "zh-CN"
+locale_name = "简体中文"
+subtitle = "AI Agent · 编程助手"
+pillars = ["稳定", "安全", "性能", "可信"]
+shortcuts = [
+  "/init - 初始化项目 AGENTS.md 与本机工具索引",
+  "/status - 查看当前模型、端点、语言与上报状态",
+  "/model - 切换模型或查看远端可用模型",
+  "/lang - 切换界面语言（auto / zh / en）",
+  "/rollback - 查看 jj/git 对话快照并一键回退",
+  "/qr (/二维码) - 展开官网二维码",
+]
+connected_banner = "已连接 {endpoint} · 模型 {model} · 已索引 {tools} 个本机工具 · 语言 {locale}（/help 查看指令，/exit 退出）"
+lang_switched = "界面语言已切换为：{locale}（模式：{mode}，对话历史已保留）"
+lang_usage = "用法: /lang [auto|zh|en|status]（当前：{locale}，模式：{mode}）"
+prompts_on = "已启用内置 AGENTS.md（OORDA 循环工作流）"
+prompts_off = "已关闭内置 AGENTS.md（保留最小任务执行基线）"
+cleared_history = "已清空对话历史。"
+unknown_command = "未知指令 '{cmd}'，输入 /help 查看全部指令"

@@ -107,6 +107,7 @@ use codex_model_provider_info::GatewayOAuthConfig;
 use codex_model_provider_info::LEGACY_OLLAMA_CHAT_PROVIDER_ID;
 use codex_model_provider_info::ModelProviderInfo;
 use codex_model_provider_info::OLLAMA_CHAT_PROVIDER_REMOVED_ERROR;
+use codex_model_provider_info::LYCO_PROVIDER_ID;
 use codex_model_provider_info::OPENAI_PROVIDER_ID;
 use codex_model_provider_info::built_in_model_providers;
 use codex_model_provider_info::merge_configured_model_providers;
@@ -4299,7 +4300,7 @@ impl Config {
         let mut model_provider_id = config_layer_stack.required_model_provider().map(str::to_string)
             .or(model_provider)
             .or(cfg.model_provider)
-            .unwrap_or_else(|| OPENAI_PROVIDER_ID.to_owned());
+            .unwrap_or_else(|| LYCO_PROVIDER_ID.to_owned());
         // A saved selection can name a provider defined only by the required server.
         // Use the local default to fetch policy. Sessions require the applied bundle
         // and resolve the original selection again against its providers.

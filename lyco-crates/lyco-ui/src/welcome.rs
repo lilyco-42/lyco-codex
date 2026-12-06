@@ -185,6 +185,20 @@ mod tests {
     }
 
     #[test]
+    fn english_welcome_has_zero_cjk_leakage() {
+        let brand = BrandConfig::load_for_locale(crate::Locale::EnUs).expect("en-US brand");
+        let lines = render_welcome(&brand, &sample_summary(), 96).expect("render en-US");
+        let joined = lines.join("\n");
+        assert!(joined.contains("LYCO"));
+        assert!(joined.contains("Stable · Secure · Fast · Trusted"));
+        assert!(joined.contains("/lang"));
+        assert!(
+            !joined.chars().any(|c| ('\u{4E00}'..='\u{9FFF}').contains(&c)),
+            "CJK leaked into en-US welcome screen:\n{joined}"
+        );
+    }
+
+    #[test]
     fn responsive_widths_never_overflow() {
         let brand = BrandConfig::load_default().expect("brand");
         for width in [40usize, 58, 76, 96, 120] {

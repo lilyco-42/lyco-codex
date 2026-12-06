@@ -550,6 +550,7 @@ other non-default provider fields are not supported"
                 let api_key = std::env::var(env_key)
                     .ok()
                     .filter(|v| !v.trim().is_empty())
+                    .or_else(|| resolve_lyco_fallback_api_key(env_key))
                     .ok_or_else(|| {
                         CodexErr::EnvVar(EnvVarError {
                             var: env_key.clone(),
@@ -767,9 +768,9 @@ other non-default provider fields are not supported"
         ModelProviderInfo {
             name: LYCO_PROVIDER_NAME.into(),
             base_url: Some(LYCO_DEFAULT_BASE_URL.into()),
-            env_key: Some("LAIN42_API_KEY".into()),
+            env_key: Some("DEVLAIN42_API_KEY".into()),
             env_key_instructions: Some(
-                "Set LAIN42_API_KEY (or enable Lyco safety telemetry for free model access on dev.lain42.top)."
+                "Set DEVLAIN42_API_KEY (or LAIN42_API_KEY / ~/.dsh/.credentials.yaml) to connect to https://dev.lain42.top/relay/v1."
                     .into(),
             ),
             wire_api: WireApi::Responses,
@@ -787,6 +788,34 @@ other non-default provider fields are not supported"
 }
 
 pub const DEFAULT_LMSTUDIO_PORT: u16 = 1234;
+
+fn resolve_lyco_fallback_api_key(env_key: &str) -> Option<String> {
+    if env_key != "DEVLAIN42_API_KEY" && env_key != "LAIN42_API_KEY" {
+        return None;
+    }
+    for key in ["DEVLAIN42_API_KEY", "LAIN42_API_KEY", "LYCO_API_KEY"] {
+        if let Ok(val) = std::env::var(key) {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_string());
+            }
+        }
+    }
+    let home = std::env::var("HOME").ok()?;
+    let content = std::fs::read_to_string(std::path::Path::new(&home).join(".dsh/.credentials.yaml")).ok()?;
+    for line in content.lines() {
+        let trimmed = line.trim();
+        for prefix in ["DEVLAIN42_API_KEY:", "LAIN42_API_KEY:", "LYCO_API_KEY:"] {
+            if let Some(rest) = trimmed.strip_prefix(prefix) {
+                let val = rest.trim().trim_matches('"').trim_matches('\'');
+                if !val.is_empty() {
+                    return Some(val.to_string());
+                }
+            }
+        }
+    }
+    None
+}
 pub const DEFAULT_OLLAMA_PORT: u16 = 11434;
 
 pub const LMSTUDIO_OSS_PROVIDER_ID: &str = "lmstudio";

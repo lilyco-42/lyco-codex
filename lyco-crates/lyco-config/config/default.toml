@@ -19,3 +19,5 @@ blocked_patterns = ["rm -rf /", "mkfs.", ":(){:|:&};:", "dd if=/dev/zero of=/dev
 [prompts]
 # 默认启用内置 AGENTS.md（融合 lyco + lyco_dev 规范），用户可在设置中随时关闭。
 builtin_agents_md = true
+# 界面语言偏好："auto"（默认跟随宿主环境变量）| "zh-CN" | "en-US"
+locale = "auto"

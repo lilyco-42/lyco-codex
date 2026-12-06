@@ -620,11 +620,18 @@ impl ChatWidget {
                 );
             }
             SlashCommand::Qr => {
-                match lyco_ui::BrandConfig::load_default()
+                match lyco_ui::BrandConfig::load_for_locale(lyco_ui::active_locale())
                     .and_then(|brand| lyco_ui::render_qr_card(&brand, 80))
                 {
                     Ok(lines) => self.add_info_message(lines.join("\n"), /*hint*/ None),
                     Err(err) => self.add_error_message(format!("QR render failed: {err}")),
+                }
+            }
+            SlashCommand::Lang => {
+                let pref = lyco_ui::runtime_preference();
+                match lyco_ui::I18nCatalog::load(pref.resolve()) {
+                    Ok(cat) => self.add_info_message(cat.format_lang_usage(pref), /*hint*/ None),
+                    Err(err) => self.add_error_message(format!("i18n catalog error: {err}")),
                 }
             }
             SlashCommand::Rollback => {
@@ -942,6 +949,25 @@ impl ChatWidget {
             }
             SlashCommand::Qr => {
                 self.dispatch_command(SlashCommand::Qr);
+            }
+            SlashCommand::Lang => {
+                if trimmed.eq_ignore_ascii_case("status") {
+                    self.dispatch_command(SlashCommand::Lang);
+                } else if let Some(new_pref) = lyco_ui::LocalePreference::parse(trimmed) {
+                    lyco_ui::set_runtime_preference(new_pref);
+                    match lyco_ui::I18nCatalog::load(new_pref.resolve()) {
+                        Ok(cat) => {
+                            self.add_info_message(cat.format_switched(new_pref), /*hint*/ None)
+                        }
+                        Err(err) => self.add_error_message(format!("i18n catalog error: {err}")),
+                    }
+                } else {
+                    let pref = lyco_ui::runtime_preference();
+                    let msg = lyco_ui::I18nCatalog::load(pref.resolve())
+                        .map(|cat| cat.format_lang_usage(pref))
+                        .unwrap_or_else(|_| "Usage: /lang [auto|zh|en|status]".into());
+                    self.add_error_message(msg);
+                }
             }
             SlashCommand::Rollback => {
                 let cwd = self.session_cwd().to_path_buf();
@@ -1534,6 +1560,7 @@ impl ChatWidget {
             | SlashCommand::Tui
             | SlashCommand::Pets
             | SlashCommand::Qr
+            | SlashCommand::Lang
             | SlashCommand::Rollback
             | SlashCommand::Trust => QueueDrain::Stop,
         }

@@ -2,6 +2,7 @@
 
 use serde::Deserialize;
 
+use crate::i18n::{I18nCatalog, Locale};
 use crate::UiError;
 
 const DEFAULT_BRAND_TOML: &str = include_str!("../config/brand.toml");
@@ -23,6 +24,16 @@ impl BrandConfig {
     /// 加载内置默认品牌配置（编译期嵌入 `config/brand.toml`）。
     pub fn load_default() -> Result<Self, UiError> {
         Self::from_toml(DEFAULT_BRAND_TOML)
+    }
+
+    /// 按指定语言加载品牌配置（用对应语言的 `I18nCatalog` 覆盖副标题、核心价值与快捷提示）。
+    pub fn load_for_locale(locale: Locale) -> Result<Self, UiError> {
+        let mut brand = Self::load_default()?;
+        let catalog = I18nCatalog::load(locale)?;
+        brand.subtitle = catalog.subtitle;
+        brand.pillars = catalog.pillars;
+        brand.shortcuts = catalog.shortcuts;
+        Ok(brand)
     }
 
     /// 从任意 TOML 文本解析品牌配置。
