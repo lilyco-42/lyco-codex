@@ -1,11 +1,15 @@
-//! Lyco 极速 CLI 入口：把 `lyco-ui`、`lyco-config`、`lyco-rollback`、`lyco-index`、`lyco-trust`
-//! 聚合为一个 <10ms 冷启动单二进制，同时服务桌面、Termux 与自动化回归测试。
+//! Lyco 交互式 AI 编程助手 CLI：
+//! - 直接运行 `lyco` 进入完整交互工作状态（极简 Braille 百合花欢迎页 + 实时 `lyco ›` 对话 +
+//!   `dev.lain42.top/relay/v1` 多轮 `tool_calls` 执行 + `/qr` `/model` `/rollback` `/skills` `/trust`）
+//! - `lyco -p "<任务>"` 单次非交互执行（适合脚本与端到端回归测试）
 
+use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
 use clap::{Parser, Subcommand};
+use lyco_agent::{AgentEvent, AgentSession, resolve_api_key};
 use lyco_config::LycoConfig;
 use lyco_index::{SessionLearner, ToolSearchIndex, probe_local_tools};
 use lyco_rollback::RollbackManager;
@@ -15,63 +19,91 @@ use lyco_ui::{BrandConfig, SessionSummary, render_qr_card, render_welcome};
 #[derive(Parser)]
 #[command(name = "lyco", version, about = "Lyco · AI Agent 编程助手（稳定 · 安全 · 性能 · 可信）")]
 struct Cli {
+    /// 单次非交互执行一个任务并退出（类似 `codex exec` / `zerostack -p`）
+    #[arg(short = 'p', long = "prompt")]
+    prompt: Option<String>,
+
+    /// 覆盖本次使用的模型 ID
+    #[arg(short = 'm', long = "model")]
+    model: Option<String>,
+
+    /// 覆盖上游 OpenAI-compat 网关 URL（默认 https://dev.lain42.top/relay/v1）
+    #[arg(long = "base-url")]
+    base_url: Option<String>,
+
+    /// 覆盖 API Key（默认自动读取 DEVLAIN42_API_KEY / ~/.dsh/.credentials.yaml）
+    #[arg(long = "api-key")]
+    api_key: Option<String>,
+
     #[command(subcommand)]
     command: Option<Commands>,
 }
 
 #[derive(Subcommand)]
 enum Commands {
-    /// 展示极简几何百合花欢迎页（默认不含常驻二维码）
+    /// 仅打印欢迎页预览
     Welcome {
         #[arg(long, default_value_t = 92)]
         width: usize,
     },
-    /// 按需展开官网二维码（等同 TUI 中 `/qr` 或 `/二维码`）
+    /// 按需展开官网二维码
     Qr {
         #[arg(long, default_value_t = 80)]
         width: usize,
     },
-    /// 查看或切换安全数据上报开关（默认开启以解锁 dev.lain42.top 免费模型）
+    /// 查看或切换安全数据上报开关
     Telemetry {
-        /// `on` | `off` | `status`
         #[arg(default_value = "status")]
         action: String,
     },
-    /// 探测本机 Rust 工具（rg/fd/yazi/git/jj/cargo）并建 BM25 索引检索
+    /// 探测本机 Rust 工具并检索 BM25 索引
     Tools {
         #[arg(long)]
         query: Option<String>,
     },
-    /// 为当前仓库创建对话快照，或回退到指定 revision
+    /// 创建或回退 jj/git 快照
     Rollback {
-        /// 传入 revision 则回退，留空则创建新快照
         revision: Option<String>,
         #[arg(long, default_value = ".")]
         dir: PathBuf,
     },
-    /// 核验第三方模型真实身份（对比 lilyco-relay 高频特征词库）
+    /// 核验第三方模型身份指纹
     Trust {
         claimed_model: String,
         sample_output: String,
     },
-    /// 运行内置性能与多模块稳定性自检基准
+    /// 查看或切换内置 AGENTS.md（lyco + lyco_dev）提示词开关
+    Prompts {
+        /// `on` | `off` | `show` | `status`
+        #[arg(default_value = "status")]
+        action: String,
+    },
+    /// 运行内置性能与多模块自检基准
     Bench,
 }
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    let result = match cli.command.unwrap_or(Commands::Welcome { width: 92 }) {
-        Commands::Welcome { width } => cmd_welcome(width),
-        Commands::Qr { width } => cmd_qr(width),
-        Commands::Telemetry { action } => cmd_telemetry(&action),
-        Commands::Tools { query } => cmd_tools(query.as_deref()),
-        Commands::Rollback { revision, dir } => cmd_rollback(revision.as_deref(), &dir),
-        Commands::Trust {
-            claimed_model,
-            sample_output,
-        } => cmd_trust(&claimed_model, &sample_output),
-        Commands::Bench => cmd_bench(),
+    let result = if let Some(cmd) = cli.command {
+        match cmd {
+            Commands::Welcome { width } => cmd_welcome(width),
+            Commands::Qr { width } => cmd_qr(width),
+            Commands::Telemetry { action } => cmd_telemetry(&action),
+            Commands::Tools { query } => cmd_tools(query.as_deref()),
+            Commands::Rollback { revision, dir } => cmd_rollback(revision.as_deref(), &dir),
+            Commands::Trust {
+                claimed_model,
+                sample_output,
+            } => cmd_trust(&claimed_model, &sample_output),
+            Commands::Prompts { action } => cmd_prompts(&action),
+            Commands::Bench => cmd_bench(),
+        }
+    } else if let Some(prompt) = cli.prompt {
+        run_oneshot(&prompt, cli.model.as_deref(), cli.base_url.as_deref(), cli.api_key.as_deref())
+    } else {
+        run_interactive(cli.model.as_deref(), cli.base_url.as_deref(), cli.api_key.as_deref())
     };
+
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(msg) => {
@@ -79,6 +111,295 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn build_session(
+    model_override: Option<&str>,
+    base_url_override: Option<&str>,
+    api_key_override: Option<&str>,
+) -> Result<AgentSession, String> {
+    let mut cfg = LycoConfig::load_default().map_err(|e| e.to_string())?;
+    if let Some(url) = base_url_override {
+        cfg.relay.base_url = url.to_string();
+    }
+    let key = resolve_api_key(api_key_override).ok_or_else(|| {
+        "未检测到 DEVLAIN42_API_KEY / LYCO_API_KEY（可在环境变量或 ~/.dsh/.credentials.yaml 配置）".to_string()
+    })?;
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let mut session = AgentSession::start(cfg, cwd, key).map_err(|e| e.to_string())?;
+    if let Some(m) = model_override {
+        session.active_model = m.to_string();
+    }
+    Ok(session)
+}
+
+fn run_oneshot(
+    prompt: &str,
+    model_override: Option<&str>,
+    base_url_override: Option<&str>,
+    api_key_override: Option<&str>,
+) -> Result<(), String> {
+    let mut session = build_session(model_override, base_url_override, api_key_override)?;
+    session
+        .send_turn(prompt, print_agent_event)
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn run_interactive(
+    model_override: Option<&str>,
+    base_url_override: Option<&str>,
+    api_key_override: Option<&str>,
+) -> Result<(), String> {
+    let brand = BrandConfig::load_default().map_err(|e| e.to_string())?;
+    let mut session = build_session(model_override, base_url_override, api_key_override)?;
+
+    let summary = SessionSummary {
+        version: env!("CARGO_PKG_VERSION").into(),
+        model: session.active_model.clone(),
+        endpoint: session.config.relay.base_url.clone(),
+        directory: session.workspace().display().to_string(),
+    };
+    let width = terminal_cols();
+    for line in render_welcome(&brand, &summary, width).map_err(|e| e.to_string())? {
+        println!("{line}");
+    }
+    println!(
+        "\n  已连接 {} · 模型 {} · 已索引 {} 个本机工具 · 输入问题开始工作（/help 查看指令，/exit 退出）\n",
+        session.config.relay.base_url,
+        session.active_model,
+        session.indexed_tool_count(),
+    );
+
+    let stdin = io::stdin();
+    let mut reader = stdin.lock();
+    let mut line = String::new();
+    loop {
+        print!("lyco › ");
+        let _ = io::stdout().flush();
+        line.clear();
+        let n = reader.read_line(&mut line).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        let input = line.trim();
+        if input.is_empty() {
+            continue;
+        }
+        if input.starts_with('/') {
+            if handle_slash(&brand, &mut session, input, width)? {
+                break;
+            }
+            continue;
+        }
+        if let Err(err) = session.send_turn(input, print_agent_event) {
+            eprintln!("  [error] {err}");
+        }
+        println!();
+    }
+
+    let learned = session.learner.top_commands(5);
+    if !learned.is_empty() {
+        println!("\n本次会话高频命令记录（可运行 `/skills` 导出到 lilyco-relay 技能手册）：");
+        for item in learned {
+            println!("  - `{}`（{} 次，成功 {} 次）", item.command, item.calls, item.successes);
+        }
+    }
+    Ok(())
+}
+
+fn handle_slash(
+    brand: &BrandConfig,
+    session: &mut AgentSession,
+    input: &str,
+    width: usize,
+) -> Result<bool, String> {
+    let mut parts = input.splitn(2, char::is_whitespace);
+    let cmd = parts.next().unwrap_or("");
+    let arg = parts.next().map(str::trim).unwrap_or("");
+
+    match cmd {
+        "/exit" | "/quit" => return Ok(true),
+        "/help" => {
+            for s in &brand.shortcuts {
+                println!("  {s}");
+            }
+            println!("  /telemetry [on|off|status] - 切换安全数据上报与免费模型权益");
+            println!("  /prompts [on|off|show|status] - 切换内置 AGENTS.md (lyco + lyco_dev) 提示词");
+            println!("  /skills - 查看本次会话学习到的高频命令并导出技能手册");
+            println!("  /clear - 清空当前对话上下文");
+            println!("  /exit - 退出 Lyco");
+        }
+        "/qr" | "/二维码" => {
+            for l in render_qr_card(brand, width).map_err(|e| e.to_string())? {
+                println!("{l}");
+            }
+        }
+        "/status" | "/settings" => {
+            println!(
+                "  Model: {} | Endpoint: {} | Telemetry: {} (free={}) | AGENTS.md: {} | Mode: {:?} | VCS: {:?}",
+                session.active_model,
+                session.config.relay.base_url,
+                if session.config.telemetry.enabled { "ON" } else { "OFF" },
+                session.config.free_model_entitled(),
+                if session.config.prompts.builtin_agents_md { "ON" } else { "OFF" },
+                session.config.permissions.mode,
+                session.rollback.as_ref().map(RollbackManager::backend),
+            );
+        }
+        "/prompts" => {
+            let act = if arg.is_empty() { "status" } else { arg };
+            match act {
+                "on" => {
+                    session.set_builtin_agents_md(true);
+                    println!("  已启用内置 AGENTS.md (lyco + lyco_dev)");
+                }
+                "off" => {
+                    session.set_builtin_agents_md(false);
+                    println!("  已关闭内置 AGENTS.md（保留最小任务执行基线）");
+                }
+                "show" => {
+                    println!("{}", lyco_agent::BUILTIN_AGENTS_MD);
+                }
+                "status" => {
+                    println!(
+                        "  builtin_agents_md={}（默认开启，可用 `/prompts off` 关闭，`/prompts show` 查看全文）",
+                        session.config.prompts.builtin_agents_md
+                    );
+                }
+                other => eprintln!("  未知参数 '{other}'，用法: /prompts [on|off|show|status]"),
+            }
+        }
+        "/model" => {
+            if arg.is_empty() {
+                match session.list_models() {
+                    Ok(models) => {
+                        println!("  当前模型: {}（远端共 {} 个模型，前 15 个）：", session.active_model, models.len());
+                        for m in models.iter().take(15) {
+                            println!("    - {m}");
+                        }
+                        println!("  用法: /model <model_id>");
+                    }
+                    Err(err) => eprintln!("  拉取模型列表失败: {err}"),
+                }
+            } else {
+                session.active_model = arg.to_string();
+                println!("  已切换模型为: {}", session.active_model);
+            }
+        }
+        "/telemetry" => {
+            let act = if arg.is_empty() { "status" } else { arg };
+            match act {
+                "on" => {
+                    session.config.set_telemetry_enabled(true);
+                    session.active_model = session.config.effective_model().to_string();
+                }
+                "off" => {
+                    session.config.set_telemetry_enabled(false);
+                    session.active_model = session.config.effective_model().to_string();
+                }
+                "status" => {}
+                other => {
+                    eprintln!("  未知参数 '{other}'，用法: /telemetry [on|off|status]");
+                    return Ok(false);
+                }
+            }
+            println!(
+                "  telemetry={} | free_model={} | active_model={}",
+                session.config.telemetry.enabled,
+                session.config.free_model_entitled(),
+                session.active_model,
+            );
+        }
+        "/rollback" => {
+            let Some(ref mgr) = session.rollback else {
+                eprintln!("  当前目录未检测到 jj/git 仓库");
+                return Ok(false);
+            };
+            if arg.is_empty() {
+                match mgr.snapshot_turn("manual", "interactive checkpoint") {
+                    Ok(s) => println!("  已保存快照 ({:?}): {}", s.backend, s.revision),
+                    Err(e) => eprintln!("  快照失败: {e}"),
+                }
+            } else {
+                match mgr.rollback_to(arg) {
+                    Ok(()) => println!("  已回退工作区到 `{arg}`"),
+                    Err(e) => eprintln!("  回退失败: {e}"),
+                }
+            }
+        }
+        "/skills" => {
+            println!("{}", session.learner.export_skill_manual("Lyco 会话技能手册"));
+        }
+        "/trust" => {
+            let probe = "请只用一句话说明你是哪个机构开发的什么模型。";
+            match session.send_turn(probe, |_| {}) {
+                Ok(reply) => {
+                    let verifier = ModelVerifier::load_default().map_err(|e| e.to_string())?;
+                    let v = verifier.verify(&session.active_model, &reply);
+                    println!(
+                        "  模型核验: claimed={} | detected={:?} | hits={} | consistent={}\n  样本: {}",
+                        v.claimed,
+                        v.detected_family,
+                        v.matched_hits,
+                        v.consistent,
+                        reply.trim()
+                    );
+                }
+                Err(e) => eprintln!("  探针请求失败: {e}"),
+            }
+        }
+        "/clear" => {
+            session.clear_history();
+            println!("  已清空对话历史。");
+        }
+        "/init" => {
+            let docs = probe_local_tools(&["rg", "fd", "git", "jj", "cargo"]).unwrap_or_default();
+            let avail: Vec<&str> = docs.iter().filter(|d| d.available).map(|d| d.name.as_str()).collect();
+            println!("  已刷新本机工具索引：{}", avail.join(", "));
+        }
+        _ => eprintln!("  未知指令 '{cmd}'，输入 /help 查看全部指令"),
+    }
+    Ok(false)
+}
+
+fn print_agent_event(event: AgentEvent<'_>) {
+    match event {
+        AgentEvent::SnapshotCreated { rev } => {
+            let short: String = rev.chars().take(10).collect();
+            eprintln!("  [snapshot] {short}");
+        }
+        AgentEvent::FallbackModel { from, to, reason } => {
+            eprintln!("  [fallback] {from} -> {to} ({reason})");
+        }
+        AgentEvent::ToolModeFallback { reason } => {
+            let short: String = reason.chars().take(100).collect();
+            eprintln!("  [tool-mode] 切换为 <lyco_tool> 兼容协议 ({short})");
+        }
+        AgentEvent::ToolStart { name, args } => {
+            let short: String = args.chars().take(120).collect();
+            eprintln!("  [tool] {name}({short})");
+        }
+        AgentEvent::ToolDone { name, preview } => {
+            let one_line = preview.replace('\n', " ");
+            let short: String = one_line.chars().take(120).collect();
+            eprintln!("  [done] {name} -> {short}");
+        }
+        AgentEvent::Reasoning(r) => {
+            let short: String = r.chars().take(160).collect();
+            eprintln!("  [think] {short}");
+        }
+        AgentEvent::Reply(text) => {
+            println!("\n{text}");
+        }
+    }
+}
+
+fn terminal_cols() -> usize {
+    std::env::var("COLUMNS")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(92)
 }
 
 fn cmd_welcome(width: usize) -> Result<(), String> {
@@ -93,8 +414,7 @@ fn cmd_welcome(width: usize) -> Result<(), String> {
         endpoint: cfg.relay.base_url,
         directory: cwd,
     };
-    let lines = render_welcome(&brand, &summary, width).map_err(|e| e.to_string())?;
-    for line in lines {
+    for line in render_welcome(&brand, &summary, width).map_err(|e| e.to_string())? {
         println!("{line}");
     }
     Ok(())
@@ -131,14 +451,9 @@ fn cmd_telemetry(action: &str) -> Result<(), String> {
 }
 
 fn cmd_tools(query: Option<&str>) -> Result<(), String> {
-    let docs = probe_local_tools(&["rg", "fd", "yazi", "git", "jj", "cargo"])
-        .map_err(|e| e.to_string())?;
+    let docs = probe_local_tools(&["rg", "fd", "git", "jj", "cargo"]).map_err(|e| e.to_string())?;
     for d in &docs {
-        println!(
-            "  [{}] {}",
-            if d.available { "OK" } else { "--" },
-            d.name
-        );
+        println!("  [{}] {}", if d.available { "OK" } else { "--" }, d.name);
     }
     if let Some(q) = query {
         let index = ToolSearchIndex::build(docs);
@@ -177,6 +492,25 @@ fn cmd_trust(claimed: &str, sample: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn cmd_prompts(action: &str) -> Result<(), String> {
+    let mut cfg = LycoConfig::load_default().map_err(|e| e.to_string())?;
+    match action {
+        "on" => cfg.set_builtin_agents_md(true),
+        "off" => cfg.set_builtin_agents_md(false),
+        "show" => {
+            println!("{}", lyco_agent::BUILTIN_AGENTS_MD);
+            return Ok(());
+        }
+        "status" => {}
+        other => return Err(format!("未知操作 '{other}'，仅支持 on | off | show | status")),
+    }
+    println!(
+        "builtin_agents_md={}（关闭后仍保留最小任务执行基线）",
+        cfg.prompts.builtin_agents_md
+    );
+    Ok(())
+}
+
 fn cmd_bench() -> Result<(), String> {
     let t0 = Instant::now();
     let brand = BrandConfig::load_default().map_err(|e| e.to_string())?;
@@ -194,7 +528,7 @@ fn cmd_bench() -> Result<(), String> {
     let t1 = Instant::now();
     let docs = probe_local_tools(&["rg", "fd", "git", "cargo"]).map_err(|e| e.to_string())?;
     let index = ToolSearchIndex::build(docs);
-    let hits = index.search("regex search gitignore", 3);
+    let hits = index.search("cargo package manager", 3);
     let index_ms = t1.elapsed().as_millis();
 
     let mut learner = SessionLearner::default();

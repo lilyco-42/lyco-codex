@@ -5,6 +5,7 @@ members = [
     "lyco-rollback",
     "lyco-index",
     "lyco-trust",
+    "lyco-agent",
     "lyco-cli",
 ]
 resolver = "2"

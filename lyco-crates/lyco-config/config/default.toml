@@ -3,7 +3,7 @@
 [relay]
 base_url = "https://dev.lain42.top/relay/v1"
 default_model = "deepseek-v4.1-flash"
-free_model = "hy4flash-free"
+free_model = "free:sf-qwen2.5-7b"
 timeout_secs = 120
 
 [telemetry]
@@ -15,3 +15,7 @@ redact_secrets = true
 [permissions]
 mode = "yolo"
 blocked_patterns = ["rm -rf /", "mkfs.", ":(){:|:&};:", "dd if=/dev/zero of=/dev/sd"]
+
+[prompts]
+# 默认启用内置 AGENTS.md（融合 lyco + lyco_dev 规范），用户可在设置中随时关闭。
+builtin_agents_md = true

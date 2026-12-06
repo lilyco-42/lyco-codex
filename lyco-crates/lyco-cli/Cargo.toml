@@ -3,7 +3,7 @@ name = "lyco-cli"
 version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
-description = "Lyco ultra-fast CLI entrypoint tying together welcome/QR UI, dev.lain42.top config, jj/git rollback, BM25 tool index, and model trust audit"
+description = "Lyco interactive AI coding agent CLI connected to dev.lain42.top/relay/v1 with Braille Lily UI, /qr, jj/git rollback, BM25 tool index, and model trust"
 
 [[bin]]
 name = "lyco"
@@ -11,6 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
+lyco-agent = { path = "../lyco-agent" }
 lyco-config = { path = "../lyco-config" }
 lyco-index = { path = "../lyco-index" }
 lyco-rollback = { path = "../lyco-rollback" }
