@@ -242,7 +242,7 @@ impl EmptyStateAnimation {
         None
     }
 
-    fn paint_frame(&mut self, area: Rect, buffer: &mut Buffer, phase: f64, opacity: f32) {
+    fn paint_frame(&mut self, area: Rect, buffer: &mut Buffer, _phase: f64, opacity: f32) {
         let background = terminal_palette::default_bg();
         let foreground = terminal_palette::default_fg();
         let color_level = if background.is_some() && foreground.is_some() {
@@ -251,47 +251,37 @@ impl EmptyStateAnimation {
             terminal_palette::StdoutColorLevel::Unknown
         };
         let background = background.unwrap_or((15, 20, 37));
-        let light = Lighting::terminal(foreground.unwrap_or((210, 221, 235)), background);
-        let renderer = self.renderer.get_or_insert_default();
-        // Recheck on grid resize, even if the capped stage stays the same size.
-        // Test buffers have no associated terminal.
-        if !cfg!(test) && self.measured_screen != buffer.area.as_size() {
-            renderer.window_size = crossterm::terminal::window_size().ok();
-            self.measured_screen = buffer.area.as_size();
-        }
-        let cells = renderer.frame(area.width, area.height, phase, &light);
-        for (i, cell) in cells.iter().enumerate().filter(|(_, cell)| cell.dots != 0) {
-            let [_, r, g, b] = cell.rgb.to_be_bytes();
-            let target = &mut buffer[(
-                area.x + i as u16 % area.width,
-                area.y + i as u16 / area.width,
-            )];
-            target.set_char(char::from_u32(0x2800 + u32::from(cell.dots)).unwrap_or(' '));
-            let color = crate::color::blend((r, g, b), background, opacity);
-            let color = if color_level == terminal_palette::StdoutColorLevel::Ansi256 {
-                // Four bits per channel bound the cache and avoid palette searches each frame.
-                static COLORS: [OnceLock<Color>; 4096] = [const { OnceLock::new() }; 4096];
-                let (r, g, b) = (color.0 >> 4, color.1 >> 4, color.2 >> 4);
-                let index = usize::from(r) * 256 + usize::from(g) * 16 + usize::from(b);
-                *COLORS[index].get_or_init(|| {
-                    terminal_palette::best_color_for_level(
-                        (r * 16 + 8, g * 16 + 8, b * 16 + 8),
-                        color_level,
-                    )
-                })
-            } else {
-                terminal_palette::best_color_for_level(color, color_level)
-            };
-            target.set_fg(color);
-            // Default-color terminals can only step between normal and dim intensity.
-            if opacity < 0.5
-                && matches!(
-                    color_level,
-                    terminal_palette::StdoutColorLevel::Ansi16
-                        | terminal_palette::StdoutColorLevel::Unknown
-                )
-            {
-                target.set_style(target.style().dim());
+        let fg = foreground.unwrap_or((226, 232, 240));
+        let blended = crate::color::blend(fg, background, opacity.clamp(0.35, 1.0));
+        let color = terminal_palette::best_color_for_level(blended, color_level);
+
+        // 使用 Lyco 外置 Braille 线稿百合花替代原 GPT 圆环图标。
+        let lily_lines = lyco_ui::lily::signature_lily_lines();
+        let art_h = u16::try_from(lily_lines.len()).unwrap_or(0);
+        let art_w = lily_lines
+            .iter()
+            .map(|l| u16::try_from(l.chars().count()).unwrap_or(0))
+            .max()
+            .unwrap_or(0);
+        let offset_y = area.height.saturating_sub(art_h) / 2;
+        let offset_x = area.width.saturating_sub(art_w) / 2;
+
+        for (row_idx, line) in lily_lines.iter().enumerate() {
+            let y = area.y.saturating_add(offset_y).saturating_add(row_idx as u16);
+            if y >= area.bottom() {
+                break;
+            }
+            for (col_idx, ch) in line.chars().enumerate() {
+                if ch == ' ' || ch == '\u{2800}' {
+                    continue;
+                }
+                let x = area.x.saturating_add(offset_x).saturating_add(col_idx as u16);
+                if x >= area.right() {
+                    break;
+                }
+                let target = &mut buffer[(x, y)];
+                target.set_char(ch);
+                target.set_fg(color);
             }
         }
     }

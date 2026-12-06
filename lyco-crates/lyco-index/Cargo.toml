@@ -1,0 +1,11 @@
+[package]
+name = "lyco-index"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Lyco local Rust tool prober (--help BM25 inverted index) and session command frequency learner"
+
+[dependencies]
+bm25 = "2.3.2"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"

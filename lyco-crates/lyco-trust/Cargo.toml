@@ -1,0 +1,11 @@
+[package]
+name = "lyco-trust"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Lyco trustworthiness engine: 3rd-party model identity fingerprint verification and license supply-chain audit"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+toml = "0.8"

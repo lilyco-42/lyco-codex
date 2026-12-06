@@ -1,0 +1,10 @@
+[package]
+name = "lyco-rollback"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Lyco conversation-level snapshot and rollback engine backed by jj (Jujutsu) with automatic git fallback"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"

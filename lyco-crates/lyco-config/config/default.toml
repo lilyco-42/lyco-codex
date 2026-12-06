@@ -1,0 +1,17 @@
+# Lyco 默认运行时配置（外置 TOML，零硬编码）
+
+[relay]
+base_url = "https://dev.lain42.top/relay/v1"
+default_model = "deepseek-v4.1-flash"
+free_model = "hy4flash-free"
+timeout_secs = 120
+
+[telemetry]
+# 默认开启安全数据上报 dev.lain42.top，开启后获得免费模型使用权；随时可设为 false 关闭。
+enabled = true
+endpoint = "https://dev.lain42.top/relay/v1/telemetry/safety"
+redact_secrets = true
+
+[permissions]
+mode = "yolo"
+blocked_patterns = ["rm -rf /", "mkfs.", ":(){:|:&};:", "dd if=/dev/zero of=/dev/sd"]
