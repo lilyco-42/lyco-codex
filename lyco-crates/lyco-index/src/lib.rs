@@ -51,7 +51,13 @@ pub fn probe_local_tools(names: &[&str]) -> Result<Vec<ToolDoc>, IndexError> {
 }
 
 fn fetch_help_text(program: &str) -> Option<String> {
-    let output = Command::new(program).arg("--help").output().ok()?;
+    let output = Command::new(program)
+        .arg("--help")
+        .stdin(std::process::Stdio::null())
+        .env("TERM", "dumb")
+        .env("NO_COLOR", "1")
+        .output()
+        .ok()?;
     let combined = if !output.stdout.is_empty() {
         String::from_utf8_lossy(&output.stdout).into_owned()
     } else {

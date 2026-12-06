@@ -83,6 +83,9 @@ const MAX_STREAM_MAX_RETRIES: u64 = 100;
 const MAX_REQUEST_MAX_RETRIES: u64 = 100;
 
 pub const OPENAI_PROVIDER_NAME: &str = "OpenAI";
+pub const LYCO_PROVIDER_NAME: &str = "Lyco Relay";
+pub const LYCO_PROVIDER_ID: &str = "lyco";
+pub const LYCO_DEFAULT_BASE_URL: &str = "https://dev.lain42.top/relay/v1";
 const OPENAI_ACTOR_AUTHORIZATION_HEADER: &str = "x-openai-actor-authorization";
 pub const OPENAI_PROVIDER_ID: &str = "openai";
 pub const CHATGPT_CODEX_BASE_URL: &str = "https://chatgpt.com/backend-api/codex";
@@ -760,6 +763,20 @@ other non-default provider fields are not supported"
         self.name == AMAZON_BEDROCK_RUNTIME_PROVIDER_NAME
     }
 
+    pub fn create_lyco_provider() -> ModelProviderInfo {
+        ModelProviderInfo {
+            name: LYCO_PROVIDER_NAME.into(),
+            base_url: Some(LYCO_DEFAULT_BASE_URL.into()),
+            env_key: Some("LAIN42_API_KEY".into()),
+            env_key_instructions: Some(
+                "Set LAIN42_API_KEY (or enable Lyco safety telemetry for free model access on dev.lain42.top)."
+                    .into(),
+            ),
+            wire_api: WireApi::Responses,
+            ..Default::default()
+        }
+    }
+
     pub fn is_gcp(&self) -> bool {
         self.name == GCP_PROVIDER_NAME
     }
@@ -792,14 +809,16 @@ pub fn built_in_model_providers(
 ) -> HashMap<String, ModelProviderInfo> {
     use ModelProviderInfo as P;
     let openai_provider = P::create_openai_provider(openai_base_url);
+    let lyco_provider = P::create_lyco_provider();
     let amazon_bedrock_provider = P::create_amazon_bedrock_provider(/*aws*/ None);
     let amazon_bedrock_runtime_provider =
         P::create_amazon_bedrock_runtime_provider(/*aws*/ None);
     let gcp_provider = P::create_gcp_provider();
 
-    // Bundle OpenAI, supported cloud-hosted OpenAI backends, and local OSS providers.
-    // Other compatible providers can be added through `model_providers` in config.toml.
+    // Bundle Lyco Relay (dev.lain42.top/relay/v1), OpenAI, supported cloud-hosted
+    // OpenAI backends, and local OSS providers.
     [
+        (LYCO_PROVIDER_ID, lyco_provider),
         (OPENAI_PROVIDER_ID, openai_provider),
         (AMAZON_BEDROCK_PROVIDER_ID, amazon_bedrock_provider),
         (GCP_PROVIDER_ID, gcp_provider),

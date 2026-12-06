@@ -61,6 +61,10 @@ pub enum SlashCommand {
     Cd,
     #[strum(to_string = "pwd", serialize = "cwd")]
     Pwd,
+    #[strum(to_string = "qr", serialize = "二维码")]
+    Qr,
+    Rollback,
+    Trust,
     Usage,
     DebugConfig,
     Title,
@@ -125,6 +129,9 @@ impl SlashCommand {
             SlashCommand::Status => "show current session configuration and token usage",
             SlashCommand::Cd => "change the current working directory",
             SlashCommand::Pwd => "show the current working directory",
+            SlashCommand::Qr => "expand Lyco official website QR code (dev.lain42.top)",
+            SlashCommand::Rollback => "snapshot or roll back conversation changes via jj/git",
+            SlashCommand::Trust => "verify 3rd-party model identity & telemetry/free-tier status",
             SlashCommand::Usage => "view account usage or use a usage limit reset",
             SlashCommand::DebugConfig => "show config layers and requirement sources for debugging",
             SlashCommand::Title => "configure which items appear in the terminal title",
@@ -194,6 +201,9 @@ impl SlashCommand {
                 | SlashCommand::Raw
                 | SlashCommand::Cd
                 | SlashCommand::Pwd
+                | SlashCommand::Qr
+                | SlashCommand::Rollback
+                | SlashCommand::Trust
                 | SlashCommand::Usage
                 | SlashCommand::Pets
                 | SlashCommand::Side
@@ -219,6 +229,9 @@ impl SlashCommand {
                 | SlashCommand::Rc
                 | SlashCommand::Warnings
                 | SlashCommand::Pwd
+                | SlashCommand::Qr
+                | SlashCommand::Rollback
+                | SlashCommand::Trust
                 | SlashCommand::Usage
                 | SlashCommand::Ide
                 | SlashCommand::Rename
@@ -255,6 +268,9 @@ impl SlashCommand {
                 | SlashCommand::Warnings
                 | SlashCommand::DebugConfig
                 | SlashCommand::Pwd
+                | SlashCommand::Qr
+                | SlashCommand::Rollback
+                | SlashCommand::Trust
                 | SlashCommand::Rollout
                 | SlashCommand::Copy
                 | SlashCommand::Raw
@@ -304,6 +320,9 @@ impl SlashCommand {
             | SlashCommand::Rc
             | SlashCommand::Warnings
             | SlashCommand::Pwd
+            | SlashCommand::Qr
+            | SlashCommand::Rollback
+            | SlashCommand::Trust
             | SlashCommand::Usage
             | SlashCommand::DebugConfig
             | SlashCommand::Ps

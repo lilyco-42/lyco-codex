@@ -619,6 +619,48 @@ impl ChatWidget {
                     /*hint*/ None,
                 );
             }
+            SlashCommand::Qr => {
+                match lyco_ui::BrandConfig::load_default()
+                    .and_then(|brand| lyco_ui::render_qr_card(&brand, 80))
+                {
+                    Ok(lines) => self.add_info_message(lines.join("\n"), /*hint*/ None),
+                    Err(err) => self.add_error_message(format!("QR render failed: {err}")),
+                }
+            }
+            SlashCommand::Rollback => {
+                let cwd = self.session_cwd().to_path_buf();
+                match lyco_rollback::RollbackManager::detect(&cwd)
+                    .and_then(|mgr| mgr.snapshot_turn("manual", "user checkpoint"))
+                {
+                    Ok(snap) => self.add_info_message(
+                        format!(
+                            "Lyco checkpoint saved ({:?}): {} — run `/rollback {}` to restore",
+                            snap.backend, snap.revision, snap.revision
+                        ),
+                        /*hint*/ None,
+                    ),
+                    Err(err) => self.add_error_message(format!("Rollback unavailable: {err}")),
+                }
+            }
+            SlashCommand::Trust => {
+                match lyco_config::LycoConfig::load_default() {
+                    Ok(cfg) => self.add_info_message(
+                        format!(
+                            "Lyco Relay: {} | Telemetry: {} (free tier: {}) | Mode: {:?}",
+                            cfg.relay.base_url,
+                            if cfg.telemetry.enabled { "ON" } else { "OFF" },
+                            if cfg.free_model_entitled() {
+                                cfg.relay.free_model.as_str()
+                            } else {
+                                "disabled"
+                            },
+                            cfg.permissions.mode,
+                        ),
+                        Some("Use `/trust <claimed_model> <sample>` to verify a 3rd-party model".into()),
+                    ),
+                    Err(err) => self.add_error_message(format!("Lyco config error: {err}")),
+                }
+            }
             SlashCommand::Usage => {
                 if self.ensure_usage_command_available() {
                     self.open_usage_menu();
@@ -897,6 +939,42 @@ impl ChatWidget {
             SlashCommand::Cd => self.request_working_directory_change(trimmed),
             SlashCommand::Pwd => {
                 self.add_error_message("Usage: /pwd".to_string());
+            }
+            SlashCommand::Qr => {
+                self.dispatch_command(SlashCommand::Qr);
+            }
+            SlashCommand::Rollback => {
+                let cwd = self.session_cwd().to_path_buf();
+                match lyco_rollback::RollbackManager::detect(&cwd)
+                    .and_then(|mgr| mgr.rollback_to(trimmed))
+                {
+                    Ok(()) => self.add_info_message(
+                        format!("Rolled back workspace to revision `{trimmed}`."),
+                        /*hint*/ None,
+                    ),
+                    Err(err) => self.add_error_message(format!("Rollback failed: {err}")),
+                }
+            }
+            SlashCommand::Trust => {
+                let mut parts = trimmed.splitn(2, char::is_whitespace);
+                let claimed = parts.next().unwrap_or("");
+                let sample = parts.next().unwrap_or("");
+                match lyco_trust::ModelVerifier::load_default() {
+                    Ok(verifier) => {
+                        let verdict = verifier.verify(claimed, sample);
+                        self.add_info_message(
+                            format!(
+                                "Model Trust Check — claimed: `{}` | detected: {:?} | hits: {} | consistent: {}",
+                                verdict.claimed,
+                                verdict.detected_family,
+                                verdict.matched_hits,
+                                verdict.consistent
+                            ),
+                            /*hint*/ None,
+                        );
+                    }
+                    Err(err) => self.add_error_message(format!("Trust verifier error: {err}")),
+                }
             }
             SlashCommand::Usage => {
                 if self.ensure_usage_command_available() {
