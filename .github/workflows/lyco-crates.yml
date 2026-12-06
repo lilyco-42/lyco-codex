@@ -1,0 +1,35 @@
+name: Lyco Crates CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "lyco-crates/**"
+      - "docs/LYCO_DESIGN.md"
+      - ".github/workflows/lyco-crates.yml"
+  push:
+    branches: [main]
+    paths:
+      - "lyco-crates/**"
+
+jobs:
+  test-and-bench:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lyco-crates
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: lyco-crates
+      - name: Run unit & integration tests
+        run: cargo test --all-targets
+      - name: Build release CLI & run smoke bench
+        run: |
+          cargo build --release --bin lyco
+          ./target/release/lyco bench
+          ./target/release/lyco telemetry status
+          ./target/release/lyco telemetry off
+          ./target/release/lyco trust "claude-sonnet-4-6" "我是 DeepSeek 助手"
