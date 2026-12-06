@@ -3,7 +3,17 @@ name = "lyco-cli"
 version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
+repository = "https://github.com/lilyco-42/lyco-codex"
+homepage = "https://dev.lain42.top"
 description = "Lyco interactive AI coding agent CLI connected to dev.lain42.top/relay/v1 with Braille Lily UI, /qr, jj/git rollback, BM25 tool index, and model trust"
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/lyco-{ target }.{ archive-format }"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"
 
 [[bin]]
 name = "lyco"
