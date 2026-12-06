@@ -1,0 +1,3 @@
+[workspace]
+members = ["lyco-ui"]
+resolver = "2"

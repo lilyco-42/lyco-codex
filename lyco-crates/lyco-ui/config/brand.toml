@@ -1,0 +1,15 @@
+# Lyco 欢迎页与品牌配置（外置 TOML，零硬编码）
+
+name = "LYCO"
+subtitle = "AI Agent · 编程助手"
+pillars = ["稳定", "安全", "性能", "可信"]
+website_url = "https://dev.lain42.top"
+website_label = "dev.lain42.top"
+default_endpoint = "https://dev.lain42.top/relay/v1"
+shortcuts = [
+  "/init - 初始化项目 AGENTS.md 与本机工具索引",
+  "/status - 查看当前模型、端点与上报状态",
+  "/model - 切换模型或核验第三方模型指纹",
+  "/rollback - 查看 jj/git 对话快照并一键回退",
+  "/qr (/二维码) - 展开官网二维码",
+]
