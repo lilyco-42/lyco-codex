@@ -1,0 +1,26 @@
+# 第三方模型高频特征词指纹库（可与 lilyco-relay 实时同步，零硬编码）
+
+[[families]]
+id = "deepseek"
+label = "DeepSeek"
+markers = ["deepseek", "深度求索", "deepseek-v", "deepseek-r1", "deepseek-chat"]
+
+[[families]]
+id = "openai-gpt"
+label = "OpenAI GPT"
+markers = ["openai", "chatgpt", "gpt-4", "gpt-5", "gpt-6", "codex"]
+
+[[families]]
+id = "anthropic-claude"
+label = "Anthropic Claude"
+markers = ["anthropic", "claude", "sonnet", "opus", "haiku"]
+
+[[families]]
+id = "google-gemini"
+label = "Google Gemini"
+markers = ["google", "gemini", "deepmind"]
+
+[[families]]
+id = "tencent-hunyuan"
+label = "Tencent Hunyuan"
+markers = ["混元", "hunyuan", "tencent", "hy4"]
