@@ -8,7 +8,6 @@ mod policy;
 mod renderer;
 mod sequence;
 
-use std::sync::OnceLock;
 use std::time::Duration;
 use std::time::Instant;
 
@@ -19,11 +18,9 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Position;
 use ratatui::layout::Rect;
 use ratatui::layout::Size;
-use ratatui::style::Color;
 
 use crate::motion::MotionMode;
 use crate::terminal_palette;
-use lighting::Lighting;
 pub(crate) use policy::Presentation;
 pub(crate) use policy::is_startup_cell;
 use renderer::MAX_COLUMNS;
