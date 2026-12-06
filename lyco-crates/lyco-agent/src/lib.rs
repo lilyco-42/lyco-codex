@@ -260,7 +260,8 @@ impl AgentSession {
 /// - 当 `builtin_agents_md == true`（默认）时，追加完整内置 `AGENTS.md`（`lyco` + `lyco_dev`）
 pub fn build_system_prompt(workspace: &Path, builtin_agents_md: bool) -> String {
     let baseline = format!(
-        "You are Lyco, a fast, reliable Rust AI coding agent running in workspace '{}'.\n\
+        "You are Lyco, a fast, reliable, general-purpose AI software engineering agent running in workspace '{}'.\n\
+         Respond in the same language as the user. You are not limited to any single programming language.\n\
          Available tools: shell(command), read_file(path, start_line?, end_line?), write_file(path, content), search_code(pattern, path?), tool_help(query).\n\
          Always inspect real files/outputs with tools before answering, and verify changes before finishing.\n\
          If native tool calling is unavailable, emit a tool call using:\n\
@@ -329,11 +330,11 @@ mod tests {
     fn system_prompt_includes_builtin_agents_md_by_default_and_keeps_baseline_when_disabled() {
         let ws = Path::new("/tmp/ws");
         let enabled = build_system_prompt(ws, true);
-        assert!(enabled.contains("lyco_dev"));
+        assert!(enabled.contains("OORDA"));
         assert!(enabled.contains("Available tools:"));
 
         let disabled = build_system_prompt(ws, false);
-        assert!(!disabled.contains("lyco_dev"));
+        assert!(!disabled.contains("OORDA"));
         assert!(disabled.contains("Available tools:"));
         assert!(disabled.contains("<lyco_tool>"));
     }

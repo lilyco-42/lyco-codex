@@ -1532,7 +1532,10 @@ impl ChatWidget {
             | SlashCommand::Config
             | SlashCommand::Theme
             | SlashCommand::Tui
-            | SlashCommand::Pets => QueueDrain::Stop,
+            | SlashCommand::Pets
+            | SlashCommand::Qr
+            | SlashCommand::Rollback
+            | SlashCommand::Trust => QueueDrain::Stop,
         }
     }
 

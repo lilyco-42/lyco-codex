@@ -72,13 +72,19 @@ impl RollbackManager {
         self.backend
     }
 
+    fn snapshot_turn_message(turn_id: &str, summary: &str) -> String {
+        format!(
+            "lyco-turn({turn_id}): {summary}\n\nCo-authored-by: Lyco bot <lilyco42ovo@gmail.com>"
+        )
+    }
+
     /// 为当前对话轮次创建可回退快照。
     pub fn snapshot_turn(
         &self,
         turn_id: &str,
         summary: &str,
     ) -> Result<TurnSnapshot, RollbackError> {
-        let message = format!("lyco-turn({turn_id}): {summary}");
+        let message = Self::snapshot_turn_message(turn_id, summary);
         let revision = match self.backend {
             VcsBackend::Jj => self.snapshot_jj(&message)?,
             VcsBackend::Git => self.snapshot_git(&message)?,
