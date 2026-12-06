@@ -180,16 +180,17 @@ mod tests {
 
     #[test]
     fn probes_real_local_rust_tools_and_ranks_with_bm25() {
-        let docs = probe_local_tools(&["rg", "fd", "git", "nonexistent_lyco_xyz"])
+        let docs = probe_local_tools(&["cargo", "git", "rg", "nonexistent_lyco_xyz"])
             .expect("probe tools");
-        assert!(docs.iter().any(|d| d.name == "rg" && d.available));
+        assert!(docs.iter().any(|d| d.name == "cargo" && d.available));
+        assert!(docs.iter().any(|d| d.name == "git" && d.available));
         assert!(docs.iter().any(|d| d.name == "nonexistent_lyco_xyz" && !d.available));
 
         let index = ToolSearchIndex::build(docs);
         assert!(index.indexed_count() >= 2);
-        let hits = index.search("ripgrep regex search pattern", 2);
+        let hits = index.search("cargo package manager build test", 2);
         assert!(!hits.is_empty());
-        assert_eq!(hits[0].name, "rg");
+        assert_eq!(hits[0].name, "cargo");
     }
 
     #[test]
