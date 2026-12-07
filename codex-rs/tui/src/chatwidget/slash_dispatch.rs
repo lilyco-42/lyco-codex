@@ -634,6 +634,13 @@ impl ChatWidget {
                     Err(err) => self.add_error_message(format!("i18n catalog error: {err}")),
                 }
             }
+            SlashCommand::Provider => {
+                let current = self.config.model_provider_id.clone();
+                let msg = lyco_ui::I18nCatalog::load(lyco_ui::active_locale())
+                    .map(|cat| cat.format_provider_usage(&current))
+                    .unwrap_or_else(|_| format!("Usage: /provider [list|status|<provider-id>] (current: {current})"));
+                self.add_info_message(msg, /*hint*/ None);
+            }
             SlashCommand::Rollback => {
                 let cwd = self.session_cwd().to_path_buf();
                 match lyco_rollback::RollbackManager::detect(&cwd)
@@ -967,6 +974,44 @@ impl ChatWidget {
                         .map(|cat| cat.format_lang_usage(pref))
                         .unwrap_or_else(|_| "Usage: /lang [auto|zh|en|status]".into());
                     self.add_error_message(msg);
+                }
+            }
+            SlashCommand::Provider => {
+                let catalog = lyco_ui::I18nCatalog::load(lyco_ui::active_locale());
+                let current = self.config.model_provider_id.clone();
+                if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("status") {
+                    let msg = catalog
+                        .as_ref()
+                        .map(|cat| cat.format_provider_usage(&current))
+                        .unwrap_or_else(|_| format!("Usage: /provider [list|status|<provider-id>] (current: {current})"));
+                    self.add_info_message(msg, /*hint*/ None);
+                } else if trimmed.eq_ignore_ascii_case("list") {
+                    let mut ids: Vec<&String> = self.config.model_providers.keys().collect();
+                    ids.sort();
+                    let joined = ids.iter().map(|id| id.as_str()).collect::<Vec<_>>().join(", ");
+                    let msg = catalog
+                        .as_ref()
+                        .map(|cat| cat.format_provider_list(&joined))
+                        .unwrap_or_else(|_| format!("Available providers: {joined}"));
+                    self.add_info_message(msg, /*hint*/ None);
+                } else {
+                    let requested = trimmed.to_string();
+                    if self.config.model_providers.contains_key(&requested) {
+                        let name = self
+                            .config
+                            .model_providers
+                            .get(&requested)
+                            .map(|provider| provider.name.clone())
+                            .unwrap_or_else(|| requested.clone());
+                        self.app_event_tx
+                            .send(AppEvent::SwitchProvider { id: requested, name });
+                    } else {
+                        let msg = catalog
+                            .as_ref()
+                            .map(|cat| cat.format_provider_unknown(&requested))
+                            .unwrap_or_else(|_| format!("Unknown provider \"{requested}\"."));
+                        self.add_error_message(msg);
+                    }
                 }
             }
             SlashCommand::Rollback => {
@@ -1489,6 +1534,7 @@ impl ChatWidget {
             | SlashCommand::Daemon
             | SlashCommand::Rc
             | SlashCommand::Pwd
+            | SlashCommand::Provider
             | SlashCommand::Usage
             | SlashCommand::DebugConfig
             | SlashCommand::Ps

@@ -135,6 +135,10 @@ pub struct I18nCatalog {
     pub connected_banner: String,
     pub lang_switched: String,
     pub lang_usage: String,
+    pub provider_usage: String,
+    pub provider_switched: String,
+    pub provider_list: String,
+    pub provider_unknown: String,
     pub prompts_on: String,
     pub prompts_off: String,
     pub cleared_history: String,
@@ -177,6 +181,22 @@ impl I18nCatalog {
         self.lang_usage
             .replace("{locale}", &self.locale_code)
             .replace("{mode}", mode.as_str())
+    }
+
+    pub fn format_provider_usage(&self, current: &str) -> String {
+        self.provider_usage.replace("{provider}", current)
+    }
+
+    pub fn format_provider_switched(&self, provider: &str) -> String {
+        self.provider_switched.replace("{provider}", provider)
+    }
+
+    pub fn format_provider_list(&self, providers: &str) -> String {
+        self.provider_list.replace("{providers}", providers)
+    }
+
+    pub fn format_provider_unknown(&self, provider: &str) -> String {
+        self.provider_unknown.replace("{provider}", provider)
     }
 }
 
