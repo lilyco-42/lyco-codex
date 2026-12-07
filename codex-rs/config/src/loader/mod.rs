@@ -1979,6 +1979,14 @@ async fn discover_project_layers(
         if dot_codex_abs == codex_home_abs || dot_codex_normalized == codex_home_normalized {
             continue;
         }
+        // Never treat the user's global ~/.codex home as a project-local layer when running Lyco from ~.
+        if let Some(user_codex) =
+            std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".codex"))
+            && (dot_codex_abs.as_path() == user_codex.as_path()
+                || normalize_path(&user_codex).is_ok_and(|n| dot_codex_normalized == n))
+        {
+            continue;
+        }
         let config_file = dot_codex_abs.join(CONFIG_TOML_FILE);
         let config_file_uri = PathUri::from_abs_path(&config_file);
         match fs
