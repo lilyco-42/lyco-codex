@@ -704,15 +704,18 @@ pub(super) async fn run_main_inner(
                         .await;
                 daemon_telemetry::record_start(&config, &result).await;
                 match result.map_err(|err| err.error) {
-                    Ok(output) => Ok(Some(output)),
+                    Ok(output) => Ok::<_, std::io::Error>(Some(output)),
                     #[cfg(windows)]
                     Err(err) if err.is::<codex_app_server_daemon::DetachedLaunchRestricted>() => {
                         Ok(None)
                     }
-                    Err(err) => Err(std::io::Error::other(format!(
-                        "{err:#}\n{}",
-                        daemon_startup::FAILURE_HINT
-                    ))),
+                    Err(err) => {
+                        tracing::debug!(
+                            %err,
+                            "background daemon unavailable for standalone binary; falling back to embedded app server"
+                        );
+                        Ok(None)
+                    }
                 }
             })
             .await??;
@@ -722,11 +725,11 @@ pub(super) async fn run_main_inner(
                 endpoint: RemoteAppServerEndpoint::UnixSocket {
                     socket_path: AbsolutePathBuf::from_absolute_path_checked(output.socket_path)?,
                 },
-                allow_embedded_fallback: false,
+                allow_embedded_fallback: true,
             };
         } else {
             app_server_target = AppServerTarget::Embedded;
-            daemon_exclusion = Some("this Windows launcher");
+            daemon_exclusion = Some("standalone binary (embedded mode)");
         }
     }
     let compatibility_warning = daemon_recovery::check(
