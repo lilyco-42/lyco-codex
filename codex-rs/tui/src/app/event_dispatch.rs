@@ -4232,6 +4232,24 @@ impl App {
                 self.chat_widget.refresh_config_panel(/*notice*/ None);
             }
             AppEvent::Provider(event) => super::provider::handle(self, tui, app_server, event),
+            AppEvent::SwitchProvider { id, name } => {
+                let catalog = lyco_ui::I18nCatalog::load(lyco_ui::active_locale());
+                match crate::app::provider::rpc::set_default_provider(&app_server.request_handle(), &id).await {
+                    Ok(response) => {
+                        let switched = match catalog {
+                            Ok(ref cat) => cat.format_provider_switched(&name),
+                            Err(_) => format!("Default provider switched to: {name}"),
+                        };
+                        self.chat_widget.add_info_message(switched, /*hint*/ None);
+                        if matches!(response.status, codex_app_server_protocol::WriteStatus::OkOverridden) {
+                            self.chat_widget.add_warning_message(
+                                crate::app::provider::rpc::override_reason(response),
+                            );
+                        }
+                    }
+                    Err(err) => self.chat_widget.add_error_message(format!("Could not switch provider: {err}")),
+                }
+            }
             AppEvent::OpenConfigEditor(handoff) => {
                 self.cancel_pending_key_chord();
                 if let Err(err) = tui.discard_pending_input_before_interactive_screen() {

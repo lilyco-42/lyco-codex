@@ -9,12 +9,17 @@ shortcuts = [
   "/status - Show active model, endpoint, locale, and telemetry",
   "/model - Switch model or list remote models",
   "/lang - Switch UI language (auto / zh / en)",
+  "/provider - Switch default provider (list / status / provider id)",
   "/rollback - Snapshot or restore workspace via jj/git",
   "/qr - Expand official website QR code",
 ]
 connected_banner = "Connected {endpoint} · Model {model} · Indexed {tools} local tools · Locale {locale} (/help for commands, /exit to quit)"
 lang_switched = "UI language switched to: {locale} (mode: {mode}, conversation preserved)"
 lang_usage = "Usage: /lang [auto|zh|en|status] (current: {locale}, mode: {mode})"
+provider_usage = "Usage: /provider [list|status|<provider-id>] (current: {provider})"
+provider_switched = "Default provider switched to: {provider} (applies to new chats, config saved)"
+provider_list = "Available providers: {providers}"
+provider_unknown = "Unknown provider '{provider}'. Use /provider list to see available providers."
 prompts_on = "Built-in AGENTS.md enabled (OORDA workflow)"
 prompts_off = "Built-in AGENTS.md disabled (minimal execution baseline retained)"
 cleared_history = "Conversation history cleared."

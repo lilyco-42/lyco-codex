@@ -65,6 +65,8 @@ pub enum SlashCommand {
     Qr,
     #[strum(to_string = "lang", serialize = "语言")]
     Lang,
+    #[strum(to_string = "provider", serialize = "供应商")]
+    Provider,
     Rollback,
     Trust,
     Usage,
@@ -133,6 +135,7 @@ impl SlashCommand {
             SlashCommand::Pwd => "show the current working directory",
             SlashCommand::Qr => "expand Lyco official website QR code (dev.lain42.top)",
             SlashCommand::Lang => "switch UI language (auto | zh | en | status)",
+            SlashCommand::Provider => "switch model provider (list | status | provider id)",
             SlashCommand::Rollback => "snapshot or roll back conversation changes via jj/git",
             SlashCommand::Trust => "verify 3rd-party model identity & telemetry/free-tier status",
             SlashCommand::Usage => "view account usage or use a usage limit reset",
@@ -206,6 +209,7 @@ impl SlashCommand {
                 | SlashCommand::Pwd
                 | SlashCommand::Qr
                 | SlashCommand::Lang
+                | SlashCommand::Provider
                 | SlashCommand::Rollback
                 | SlashCommand::Trust
                 | SlashCommand::Usage
@@ -235,6 +239,7 @@ impl SlashCommand {
                 | SlashCommand::Pwd
                 | SlashCommand::Qr
                 | SlashCommand::Lang
+                | SlashCommand::Provider
                 | SlashCommand::Rollback
                 | SlashCommand::Trust
                 | SlashCommand::Usage
@@ -275,6 +280,7 @@ impl SlashCommand {
                 | SlashCommand::Pwd
                 | SlashCommand::Qr
                 | SlashCommand::Lang
+                | SlashCommand::Provider
                 | SlashCommand::Rollback
                 | SlashCommand::Trust
                 | SlashCommand::Rollout
@@ -328,6 +334,7 @@ impl SlashCommand {
             | SlashCommand::Pwd
             | SlashCommand::Qr
             | SlashCommand::Lang
+            | SlashCommand::Provider
             | SlashCommand::Rollback
             | SlashCommand::Trust
             | SlashCommand::Usage
