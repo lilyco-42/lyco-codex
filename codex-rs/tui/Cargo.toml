@@ -23,7 +23,6 @@ workspace = true
 
 [dependencies]
 lyco-config = { path = "../../lyco-crates/lyco-config" }
-lyco-index = { path = "../../lyco-crates/lyco-index" }
 lyco-rollback = { path = "../../lyco-crates/lyco-rollback" }
 lyco-trust = { path = "../../lyco-crates/lyco-trust" }
 lyco-ui = { path = "../../lyco-crates/lyco-ui" }

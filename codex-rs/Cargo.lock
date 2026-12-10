@@ -5493,7 +5493,6 @@ dependencies = [
  "lazy_static",
  "libc",
  "lyco-config",
- "lyco-index",
  "lyco-rollback",
  "lyco-trust",
  "lyco-ui",
@@ -10820,15 +10819,6 @@ dependencies = [
  "serde",
  "thiserror 2.0.18",
  "toml 0.8.23",
-]
-
-[[package]]
-name = "lyco-index"
-version = "0.1.0"
-dependencies = [
- "bm25",
- "serde",
- "thiserror 2.0.18",
 ]
 
 [[package]]
