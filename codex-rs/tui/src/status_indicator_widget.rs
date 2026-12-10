@@ -367,7 +367,11 @@ impl StatusIndicator<'_> {
         {
             spans.push(format!("({pretty_elapsed} • ").dim());
             spans.extend(interrupt_binding.spans());
-            spans.push(if is_zh { " 中断)".dim() } else { " to interrupt)".dim() });
+            spans.push(if is_zh {
+                " 中断)".dim()
+            } else {
+                " to interrupt)".dim()
+            });
         } else {
             spans.push(format!("({pretty_elapsed})").dim());
         }

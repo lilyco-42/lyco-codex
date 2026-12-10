@@ -202,6 +202,7 @@ mod notifications;
 #[cfg(any(not(debug_assertions), test))]
 mod npm_registry;
 pub(crate) mod onboarding;
+mod oorda_lily;
 mod open_in_codex;
 mod oss_selection;
 mod pager_overlay;
@@ -233,7 +234,6 @@ mod startup_preflight;
 mod startup_presentation;
 mod startup_recovery;
 mod status;
-mod oorda_lily;
 mod status_indicator_widget;
 mod statusline_metrics;
 mod statusline_provider;

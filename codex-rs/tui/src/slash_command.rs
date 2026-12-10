@@ -139,7 +139,9 @@ impl SlashCommand {
             SlashCommand::Qr => "expand Lyco official website QR code (dev.lain42.top)",
             SlashCommand::Lang => "switch UI language (auto | zh | en | status)",
             SlashCommand::Provider => "switch model provider (list | status | provider id)",
-            SlashCommand::Skin => "switch TUI skin pack (list | lily-ink | lily-pure | minimal | <custom>)",
+            SlashCommand::Skin => {
+                "switch TUI skin pack (list | lily-ink | lily-pure | minimal | <custom>)"
+            }
             SlashCommand::Rollback => "snapshot or roll back conversation changes via jj/git",
             SlashCommand::Trust => "verify 3rd-party model identity & telemetry/free-tier status",
             SlashCommand::Usage => "view account usage or use a usage limit reset",

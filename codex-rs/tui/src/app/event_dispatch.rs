@@ -4605,7 +4605,8 @@ impl App {
         match result {
             Ok(response) => {
                 if response.overridden_metadata.is_some() {
-                    self.chat_widget.add_warning_message(crate::app::provider::rpc::override_reason(response));
+                    self.chat_widget
+                        .add_warning_message(crate::app::provider::rpc::override_reason(response));
                     return;
                 }
                 let message = lyco_ui::I18nCatalog::load(lyco_ui::active_locale())
@@ -4613,7 +4614,9 @@ impl App {
                     .unwrap_or_else(|_| format!("Default provider switched to: {name}"));
                 self.chat_widget.add_info_message(message, /*hint*/ None);
             }
-            Err(err) => self.chat_widget.add_error_message(format!("Could not switch provider: {err}")),
+            Err(err) => self
+                .chat_widget
+                .add_error_message(format!("Could not switch provider: {err}")),
         }
     }
 
