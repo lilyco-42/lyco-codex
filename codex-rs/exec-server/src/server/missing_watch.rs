@@ -116,6 +116,7 @@ fn watch_missing(
         .and_then(|file| {
             // SAFETY: AsyncFd owns the File, which keeps its descriptor open and unchanged.
             unsafe { AsyncFd::register_with_interest(file, Interest::PRIORITY) }
+                .map_err(io::Error::from)
         })
         .inspect_err(
             |error| tracing::debug!(%error, "mount changes unavailable for missing-path watch"),
