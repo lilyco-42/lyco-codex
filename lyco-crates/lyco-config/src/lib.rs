@@ -6,7 +6,8 @@
 
 use std::path::Path;
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+use serde::Serialize;
 use thiserror::Error;
 
 const DEFAULT_CONFIG_TOML: &str = include_str!("../config/default.toml");

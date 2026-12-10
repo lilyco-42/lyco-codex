@@ -235,13 +235,7 @@ fn draw_petals(g: &mut BrailleGrid) {
     );
 }
 
-fn draw_petal(
-    g: &mut BrailleGrid,
-    base: Pt,
-    tip: Pt,
-    left_ctrl: (Pt, Pt),
-    right_ctrl: (Pt, Pt),
-) {
+fn draw_petal(g: &mut BrailleGrid, base: Pt, tip: Pt, left_ctrl: (Pt, Pt), right_ctrl: (Pt, Pt)) {
     // 外轮廓双边（致密实线）
     g.stroke_cubic([base, left_ctrl.0, left_ctrl.1, tip], 90, 1);
     g.stroke_cubic([base, right_ctrl.0, right_ctrl.1, tip], 90, 1);
@@ -277,7 +271,12 @@ fn draw_stamens(g: &mut BrailleGrid) {
 fn draw_stem_and_leaves(g: &mut BrailleGrid) {
     // 主花茎
     g.stroke_cubic(
-        [Pt(0.48, 0.57), Pt(0.42, 0.70), Pt(0.41, 0.84), Pt(0.40, 0.96)],
+        [
+            Pt(0.48, 0.57),
+            Pt(0.42, 0.70),
+            Pt(0.41, 0.84),
+            Pt(0.40, 0.96),
+        ],
         70,
         1,
     );
@@ -285,21 +284,9 @@ fn draw_stem_and_leaves(g: &mut BrailleGrid) {
     // 左侧向上扬起的尖叶
     let left_base = Pt(0.40, 0.93);
     let left_tip = Pt(0.11, 0.65);
-    g.stroke_cubic(
-        [left_base, Pt(0.32, 0.80), Pt(0.22, 0.70), left_tip],
-        72,
-        1,
-    );
-    g.stroke_cubic(
-        [left_base, Pt(0.24, 0.86), Pt(0.16, 0.77), left_tip],
-        72,
-        1,
-    );
-    g.stroke_cubic(
-        [left_base, Pt(0.28, 0.83), Pt(0.19, 0.74), left_tip],
-        54,
-        3,
-    );
+    g.stroke_cubic([left_base, Pt(0.32, 0.80), Pt(0.22, 0.70), left_tip], 72, 1);
+    g.stroke_cubic([left_base, Pt(0.24, 0.86), Pt(0.16, 0.77), left_tip], 72, 1);
+    g.stroke_cubic([left_base, Pt(0.28, 0.83), Pt(0.19, 0.74), left_tip], 54, 3);
 
     // 右侧舒展短叶
     let right_base = Pt(0.43, 0.92);
@@ -338,7 +325,10 @@ mod tests {
             .flat_map(|l| l.chars())
             .filter(|&c| c != '\u{2800}' && c != ' ')
             .count();
-        assert!(non_blank > 120, "expected rich botanical line art, got {non_blank}");
+        assert!(
+            non_blank > 120,
+            "expected rich botanical line art, got {non_blank}"
+        );
     }
 
     #[test]

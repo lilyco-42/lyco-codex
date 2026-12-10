@@ -233,7 +233,12 @@ fn partial_dots(bits: u8, ratio: f32, seed: usize) -> u8 {
 }
 
 /// Braille dot-level morphing between two unified canvases anchored at the stem.
-pub fn morph_grids(set: &BrailleStageSet, from: OordaStage, to: OordaStage, progress: f32) -> Vec<Vec<char>> {
+pub fn morph_grids(
+    set: &BrailleStageSet,
+    from: OordaStage,
+    to: OordaStage,
+    progress: f32,
+) -> Vec<Vec<char>> {
     let a_grid = set.grid(from);
     let b_grid = set.grid(to);
     let t = progress.clamp(0.0, 1.0);
@@ -358,10 +363,19 @@ pub fn render_preview_frame(
         "  \x1b[1m> /goal 写一个贪吃蛇并验证运行\x1b[0m".to_string(),
         String::new(),
         format!("  \x1b[2m皮肤：\x1b[0mlily-ink (默认内置)"),
-        format!("  \x1b[2m阶段：\x1b[0m{fg}\x1b[1m{}\x1b[0m", current.stage_title_zh()),
-        format!("  \x1b[2m过渡：\x1b[0m{:>3}%", (morph_t.clamp(0.0, 1.0) * 100.0) as u32),
+        format!(
+            "  \x1b[2m阶段：\x1b[0m{fg}\x1b[1m{}\x1b[0m",
+            current.stage_title_zh()
+        ),
+        format!(
+            "  \x1b[2m过渡：\x1b[0m{:>3}%",
+            (morph_t.clamp(0.0, 1.0) * 100.0) as u32
+        ),
         String::new(),
-        format!("  \x1b[2m• 统一画布：{}×{}，锚定 ({:.0}, {:.0})\x1b[0m", set.height, set.width, set.anchor_row, set.anchor_col),
+        format!(
+            "  \x1b[2m• 统一画布：{}×{}，锚定 ({:.0}, {:.0})\x1b[0m",
+            set.height, set.width, set.anchor_row, set.anchor_col
+        ),
         "  \x1b[2m• Braille 8-bit 点位平滑绽放\x1b[0m".to_string(),
         "  \x1b[2m• /skin 支持任意自定义皮肤热切\x1b[0m".to_string(),
     ];

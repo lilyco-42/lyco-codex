@@ -11,13 +11,22 @@ pub mod qr;
 pub mod welcome;
 
 pub use brand::BrandConfig;
-pub use i18n::{
-    I18nCatalog, Locale, LocalePreference, active_locale, detect_host_locale, runtime_preference,
-    set_runtime_preference,
-};
-pub use lily::{LilyCanvas, LilyStyle, render_lily};
-pub use qr::{QrOptions, render_qr};
-pub use welcome::{SessionSummary, WelcomeLayout, render_qr_card, render_welcome};
+pub use i18n::I18nCatalog;
+pub use i18n::Locale;
+pub use i18n::LocalePreference;
+pub use i18n::active_locale;
+pub use i18n::detect_host_locale;
+pub use i18n::runtime_preference;
+pub use i18n::set_runtime_preference;
+pub use lily::LilyCanvas;
+pub use lily::LilyStyle;
+pub use lily::render_lily;
+pub use qr::QrOptions;
+pub use qr::render_qr;
+pub use welcome::SessionSummary;
+pub use welcome::WelcomeLayout;
+pub use welcome::render_qr_card;
+pub use welcome::render_welcome;
 
 use thiserror::Error;
 

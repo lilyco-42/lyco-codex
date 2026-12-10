@@ -3,24 +3,39 @@
 //!   `dev.lain42.top/relay/v1` 多轮 `tool_calls` 执行 + `/qr` `/model` `/rollback` `/skills` `/trust`）
 //! - `lyco -p "<任务>"` 单次非交互执行（适合脚本与端到端回归测试）
 
-use std::io::{self, BufRead, Write};
+use std::io::BufRead;
+use std::io::Write;
+use std::io::{self};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use clap::{Parser, Subcommand};
-use lyco_agent::{AgentEvent, AgentSession, resolve_api_key};
+use clap::Parser;
+use clap::Subcommand;
+use lyco_agent::AgentEvent;
+use lyco_agent::AgentSession;
+use lyco_agent::resolve_api_key;
 use lyco_config::LycoConfig;
-use lyco_index::{SessionLearner, ToolSearchIndex, probe_local_tools};
+use lyco_index::SessionLearner;
+use lyco_index::ToolSearchIndex;
+use lyco_index::probe_local_tools;
 use lyco_rollback::RollbackManager;
-use lyco_trust::{ModelVerifier, audit_license_spdx};
-use lyco_ui::{
-    BrandConfig, I18nCatalog, LocalePreference, SessionSummary, detect_host_locale, render_qr_card,
-    render_welcome,
-};
+use lyco_trust::ModelVerifier;
+use lyco_trust::audit_license_spdx;
+use lyco_ui::BrandConfig;
+use lyco_ui::I18nCatalog;
+use lyco_ui::LocalePreference;
+use lyco_ui::SessionSummary;
+use lyco_ui::detect_host_locale;
+use lyco_ui::render_qr_card;
+use lyco_ui::render_welcome;
 
 #[derive(Parser)]
-#[command(name = "lyco", version, about = "Lyco · AI Agent 编程助手（稳定 · 安全 · 性能 · 可信）")]
+#[command(
+    name = "lyco",
+    version,
+    about = "Lyco · AI Agent 编程助手（稳定 · 安全 · 性能 · 可信）"
+)]
 struct Cli {
     /// 单次非交互执行一个任务并退出（类似 `codex exec` / `zerostack -p`）
     #[arg(short = 'p', long = "prompt")]
@@ -109,9 +124,18 @@ fn main() -> ExitCode {
             Commands::Bench => cmd_bench(),
         }
     } else if let Some(prompt) = cli.prompt {
-        run_oneshot(&prompt, cli.model.as_deref(), cli.base_url.as_deref(), cli.api_key.as_deref())
+        run_oneshot(
+            &prompt,
+            cli.model.as_deref(),
+            cli.base_url.as_deref(),
+            cli.api_key.as_deref(),
+        )
     } else {
-        run_interactive(cli.model.as_deref(), cli.base_url.as_deref(), cli.api_key.as_deref())
+        run_interactive(
+            cli.model.as_deref(),
+            cli.base_url.as_deref(),
+            cli.api_key.as_deref(),
+        )
     };
 
     match result {
@@ -234,7 +258,10 @@ fn run_interactive(
     if !learned.is_empty() {
         println!("\nSession frequent commands (`/skills` to export):");
         for item in learned {
-            println!("  - `{}` ({} calls, {} ok)", item.command, item.calls, item.successes);
+            println!(
+                "  - `{}` ({} calls, {} ok)",
+                item.command, item.calls, item.successes
+            );
         }
     }
     Ok(())
@@ -256,7 +283,10 @@ fn handle_slash(
             for s in &ui.brand.shortcuts {
                 println!("  {s}");
             }
-            println!("  /lang [auto|zh|en|status] (/语言) - {}", ui.catalog.format_lang_usage(ui.pref));
+            println!(
+                "  /lang [auto|zh|en|status] (/语言) - {}",
+                ui.catalog.format_lang_usage(ui.pref)
+            );
             println!("  /telemetry [on|off|status]");
             println!("  /prompts [on|off|show|status]");
             println!("  /skills | /clear | /exit");
@@ -284,9 +314,17 @@ fn handle_slash(
                 session.config.relay.base_url,
                 ui.catalog.locale_code,
                 ui.pref.as_str(),
-                if session.config.telemetry.enabled { "ON" } else { "OFF" },
+                if session.config.telemetry.enabled {
+                    "ON"
+                } else {
+                    "OFF"
+                },
                 session.config.free_model_entitled(),
-                if session.config.prompts.builtin_agents_md { "ON" } else { "OFF" },
+                if session.config.prompts.builtin_agents_md {
+                    "ON"
+                } else {
+                    "OFF"
+                },
                 session.config.permissions.mode,
                 session.rollback.as_ref().map(RollbackManager::backend),
             );
@@ -306,7 +344,10 @@ fn handle_slash(
                     println!("{}", lyco_agent::BUILTIN_AGENTS_MD);
                 }
                 "status" => {
-                    println!("  builtin_agents_md={}", session.config.prompts.builtin_agents_md);
+                    println!(
+                        "  builtin_agents_md={}",
+                        session.config.prompts.builtin_agents_md
+                    );
                 }
                 other => eprintln!("  invalid '{other}', usage: /prompts [on|off|show|status]"),
             }
@@ -315,7 +356,11 @@ fn handle_slash(
             if arg.is_empty() {
                 match session.list_models() {
                     Ok(models) => {
-                        println!("  当前模型: {}（远端共 {} 个模型，前 15 个）：", session.active_model, models.len());
+                        println!(
+                            "  当前模型: {}（远端共 {} 个模型，前 15 个）：",
+                            session.active_model,
+                            models.len()
+                        );
                         for m in models.iter().take(15) {
                             println!("    - {m}");
                         }
@@ -370,7 +415,10 @@ fn handle_slash(
             }
         }
         "/skills" => {
-            println!("{}", session.learner.export_skill_manual("Lyco 会话技能手册"));
+            println!(
+                "{}",
+                session.learner.export_skill_manual("Lyco 会话技能手册")
+            );
         }
         "/trust" => {
             let probe = "请只用一句话说明你是哪个机构开发的什么模型。";
@@ -396,7 +444,11 @@ fn handle_slash(
         }
         "/init" => {
             let docs = probe_local_tools(&["rg", "fd", "git", "jj", "cargo"]).unwrap_or_default();
-            let avail: Vec<&str> = docs.iter().filter(|d| d.available).map(|d| d.name.as_str()).collect();
+            let avail: Vec<&str> = docs
+                .iter()
+                .filter(|d| d.available)
+                .map(|d| d.name.as_str())
+                .collect();
             println!("  Tools indexed: {}", avail.join(", "));
         }
         _ => eprintln!("  {}", ui.catalog.unknown_command.replace("{cmd}", cmd)),
@@ -544,7 +596,11 @@ fn cmd_prompts(action: &str) -> Result<(), String> {
             return Ok(());
         }
         "status" => {}
-        other => return Err(format!("未知操作 '{other}'，仅支持 on | off | show | status")),
+        other => {
+            return Err(format!(
+                "未知操作 '{other}'，仅支持 on | off | show | status"
+            ));
+        }
     }
     println!(
         "builtin_agents_md={}（关闭后仍保留最小任务执行基线）",

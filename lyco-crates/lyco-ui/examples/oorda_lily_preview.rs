@@ -2,7 +2,10 @@ use std::io::Write;
 use std::thread;
 use std::time::Duration;
 
-use lyco_ui::oorda_fx::{BrailleRain, BrailleStageSet, OordaStage, render_preview_frame};
+use lyco_ui::oorda_fx::BrailleRain;
+use lyco_ui::oorda_fx::BrailleStageSet;
+use lyco_ui::oorda_fx::OordaStage;
+use lyco_ui::oorda_fx::render_preview_frame;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
