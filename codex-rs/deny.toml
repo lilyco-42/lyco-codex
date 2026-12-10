@@ -347,6 +347,8 @@ required-git-spec = "rev"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 # List of URLs for allowed Git repositories
 allow-git = [
+    # Lyco reuses the Responses/Chat bridge from the relay at an immutable commit.
+    "https://github.com/Lyco-team/lilyco-relay.git",
     "https://github.com/dzbarsky/rules_rust",
     "https://github.com/helix-editor/nucleo.git",
     # CONNECT request handling needs this pinned H3 revision until released.
