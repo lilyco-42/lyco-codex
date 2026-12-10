@@ -31,6 +31,7 @@ impl ChatWidget {
 
         let presets: Vec<ModelPreset> = match self.model_catalog.try_list_models() {
             Ok(models) => models,
+            Err(_) if self.can_offer_deepseek() => Vec::new(),
             Err(_) => {
                 self.add_info_message(
                     "Models are being updated; please try /model again in a moment.".to_string(),
@@ -41,7 +42,7 @@ impl ChatWidget {
         };
         let request_id = uuid::Uuid::new_v4();
         self.model_popup_request_id = Some(request_id);
-        if presets.is_empty() {
+        if presets.is_empty() && !self.can_offer_deepseek() {
             self.bottom_pane.show_selection_view(SelectionViewParams {
                 view_id: Some(MODEL_LOADING_VIEW_ID),
                 title: Some("Loading models…".into()),
@@ -220,6 +221,7 @@ impl ChatWidget {
             });
         }
 
+        self.append_deepseek_option(&mut model_ids, &mut items);
         let header = self.model_menu_header(
             "Select Model",
             "Pick a quick auto mode or browse all models.",
@@ -271,7 +273,7 @@ impl ChatWidget {
         presets: Vec<ModelPreset>,
         view_id: &'static str,
     ) {
-        if presets.is_empty() {
+        if presets.is_empty() && !self.can_offer_deepseek() {
             self.bottom_pane.dismiss_view_by_id(view_id);
             self.add_info_message(
                 "No additional models are available right now.".to_string(),
@@ -281,7 +283,7 @@ impl ChatWidget {
         }
 
         let mut items: Vec<SelectionItem> = Vec::new();
-        let model_ids = presets.iter().map(|preset| preset.model.clone()).collect();
+        let mut model_ids = presets.iter().map(|preset| preset.model.clone()).collect();
         for preset in presets.into_iter() {
             let description =
                 (!preset.description.is_empty()).then_some(preset.description.to_string());
@@ -315,6 +317,7 @@ impl ChatWidget {
             });
         }
 
+        self.append_deepseek_option(&mut model_ids, &mut items);
         let header = self.model_menu_header("Select Model and Effort", "");
         self.show_model_selection_view(
             model_ids,
@@ -325,6 +328,36 @@ impl ChatWidget {
                 ..SelectionViewParams::picker()
             },
         );
+    }
+
+    fn can_offer_deepseek(&self) -> bool {
+        !self.model_selection_is_session_only()
+            && self
+                .config
+                .model_providers
+                .contains_key(codex_model_provider_info::DEEPSEEK_PROVIDER_ID)
+    }
+
+    fn append_deepseek_option(&self, model_ids: &mut Vec<String>, items: &mut Vec<SelectionItem>) {
+        if !self.can_offer_deepseek() {
+            return;
+        }
+        model_ids.push("provider:deepseek".into());
+        let scoped = self.scope_model_picker_event();
+        let (name, description) = if crate::oorda_lily::is_zh_locale() {
+            ("DeepSeek 官方", "用自己的 API 密钥连接 DeepSeek")
+        } else {
+            ("DeepSeek Official", "Connect to DeepSeek with your API key")
+        };
+        items.push(SelectionItem {
+            name: name.into(),
+            description: Some(description.into()),
+            actions: vec![Box::new(move |tx| {
+                tx.send(scoped(AppEvent::OpenDeepSeekKeyPrompt))
+            })],
+            dismiss_on_select: true,
+            ..Default::default()
+        });
     }
 
     fn model_selection_actions(

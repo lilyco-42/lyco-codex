@@ -233,6 +233,7 @@ mod startup_preflight;
 mod startup_presentation;
 mod startup_recovery;
 mod status;
+mod oorda_lily;
 mod status_indicator_widget;
 mod statusline_metrics;
 mod statusline_provider;

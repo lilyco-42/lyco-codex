@@ -80,6 +80,48 @@ pub(crate) async fn set_default_provider(
         .await
 }
 
+/// Write the default provider and its model together so new sessions cannot
+/// inherit a model that belongs to the previous provider.
+pub(crate) async fn set_provider_and_model(
+    handle: &AppServerRequestHandle,
+    id: &str,
+    model: &str,
+    provider: Option<serde_json::Value>,
+) -> Result<ConfigWriteResponse, TypedRequestError> {
+    use codex_app_server_protocol::ConfigBatchWriteParams;
+    use codex_app_server_protocol::ConfigEdit;
+    use codex_app_server_protocol::MergeStrategy;
+
+    let replace = |key_path, value| ConfigEdit {
+        key_path,
+        value,
+        merge_strategy: MergeStrategy::Replace,
+    };
+    let mut edits = vec![
+        replace("model_provider".into(), id.into()),
+        replace("model".into(), model.into()),
+    ];
+    if let Some(provider) = provider {
+        edits.insert(0, replace(format!("model_providers.{id}"), provider));
+    }
+    handle
+        .request_typed(ClientRequest::ConfigBatchWrite {
+            request_id: RequestId::String(Uuid::new_v4().to_string()),
+            params: ConfigBatchWriteParams {
+                edits,
+                file_path: None,
+                expected_version: None,
+                reload_user_config: true,
+            },
+        })
+        .await
+}
+
+pub(crate) fn save_api_key(env_key: &str, key: &str) -> std::io::Result<()> {
+    let path = codex_model_provider_info::lyco_provider_key_path(env_key)?;
+    codex_utils_path::write_atomically(&path, key)
+}
+
 pub(crate) fn override_reason(response: ConfigWriteResponse) -> String {
     response
         .overridden_metadata

@@ -86,6 +86,11 @@ pub const OPENAI_PROVIDER_NAME: &str = "OpenAI";
 pub const LYCO_PROVIDER_NAME: &str = "Lyco Relay";
 pub const LYCO_PROVIDER_ID: &str = "lyco";
 pub const LYCO_DEFAULT_BASE_URL: &str = "https://dev.lain42.top/relay/v1";
+pub const DEEPSEEK_PROVIDER_NAME: &str = "DeepSeek 官方";
+pub const DEEPSEEK_PROVIDER_ID: &str = "deepseek";
+pub const DEEPSEEK_DEFAULT_BASE_URL: &str = "https://api.deepseek.com";
+pub const DEEPSEEK_API_KEY_ENV: &str = "DEEPSEEK_API_KEY";
+pub const DEEPSEEK_MODEL: &str = "deepseek-flash";
 const OPENAI_ACTOR_AUTHORIZATION_HEADER: &str = "x-openai-actor-authorization";
 pub const OPENAI_PROVIDER_ID: &str = "openai";
 pub const CHATGPT_CODEX_BASE_URL: &str = "https://chatgpt.com/backend-api/codex";
@@ -113,7 +118,6 @@ pub const AMAZON_BEDROCK_DEFAULT_BASE_URL: &str =
     "https://bedrock-mantle.us-east-1.api.aws/openai/v1";
 const AMAZON_BEDROCK_MANTLE_CLIENT_AGENT_HEADER: &str = "x-amzn-mantle-client-agent";
 const AMAZON_BEDROCK_MANTLE_CLIENT_AGENT_VALUE: &str = "codex";
-const CHAT_WIRE_API_REMOVED_ERROR: &str = "`wire_api = \"chat\"` is no longer supported.\nHow to fix: set `wire_api = \"responses\"` in your provider config.\nMore info: https://github.com/openai/codex/discussions/7782";
 pub const LEGACY_OLLAMA_CHAT_PROVIDER_ID: &str = "ollama-chat";
 pub const OLLAMA_CHAT_PROVIDER_REMOVED_ERROR: &str = "`ollama-chat` is no longer supported.\nHow to fix: replace `ollama-chat` with `ollama` in `model_provider`, `oss_provider`, or `--local-provider`.\nMore info: https://github.com/openai/codex/discussions/7782";
 
@@ -124,12 +128,19 @@ pub enum WireApi {
     /// The Responses API exposed by OpenAI at `/v1/responses`.
     #[default]
     Responses,
+    /// OpenAI Chat Completions API (`/v1/chat/completions`).
+    ///
+    /// Upstream Codex removed this in 2026 (discussion #7782). Lyco re-enables
+    /// it locally via the relay's Responses<->Chat bridge so third-party
+    /// providers that only expose chat can still be used.
+    Chat,
 }
 
 impl fmt::Display for WireApi {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let value = match self {
             Self::Responses => "responses",
+            Self::Chat => "chat",
         };
         f.write_str(value)
     }
@@ -143,8 +154,11 @@ impl<'de> Deserialize<'de> for WireApi {
         let value = String::deserialize(deserializer)?;
         match value.as_str() {
             "responses" => Ok(Self::Responses),
-            "chat" => Err(serde::de::Error::custom(CHAT_WIRE_API_REMOVED_ERROR)),
-            _ => Err(serde::de::Error::unknown_variant(&value, &["responses"])),
+            "chat" => Ok(Self::Chat),
+            _ => Err(serde::de::Error::unknown_variant(
+                &value,
+                &["responses", "chat"],
+            )),
         }
     }
 }
@@ -778,6 +792,22 @@ other non-default provider fields are not supported"
         }
     }
 
+    /// DeepSeek official API. Supports the OpenAI Responses protocol natively
+    /// (including function tools), so no chat-compat proxy is required.
+    pub fn create_deepseek_provider() -> ModelProviderInfo {
+        ModelProviderInfo {
+            name: DEEPSEEK_PROVIDER_NAME.into(),
+            base_url: Some(DEEPSEEK_DEFAULT_BASE_URL.into()),
+            env_key: Some(DEEPSEEK_API_KEY_ENV.into()),
+            env_key_instructions: Some(
+                "Set DEEPSEEK_API_KEY to your DeepSeek API key (https://platform.deepseek.com)."
+                    .into(),
+            ),
+            wire_api: WireApi::Responses,
+            ..Default::default()
+        }
+    }
+
     pub fn is_gcp(&self) -> bool {
         self.name == GCP_PROVIDER_NAME
     }
@@ -789,7 +819,39 @@ other non-default provider fields are not supported"
 
 pub const DEFAULT_LMSTUDIO_PORT: u16 = 1234;
 
+pub fn lyco_provider_key_path(env_key: &str) -> std::io::Result<PathBuf> {
+    let mut chars = env_key.bytes();
+    if !chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == b'_')
+        || !chars.all(|c| c.is_ascii_alphanumeric() || c == b'_')
+    {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "invalid provider key environment variable name",
+        ));
+    }
+    let home = codex_utils_home_dir::find_codex_home()?;
+    Ok(home.as_path().join("keys").join(format!("{env_key}.key")))
+}
+
 fn resolve_lyco_fallback_api_key(env_key: &str) -> Option<String> {
+    if let Some(value) = lyco_provider_key_path(env_key)
+        .ok()
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+    {
+        return Some(value);
+    }
+    if env_key == DEEPSEEK_API_KEY_ENV {
+        // Back-compat with the earlier DeepSeek-specific storage location.
+        let home = codex_utils_home_dir::find_codex_home().ok()?;
+        return std::fs::read_to_string(home.as_path().join("deepseek.key"))
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+    }
     if env_key != "DEVLAIN42_API_KEY" && env_key != "LAIN42_API_KEY" {
         return None;
     }
@@ -802,7 +864,8 @@ fn resolve_lyco_fallback_api_key(env_key: &str) -> Option<String> {
         }
     }
     let home = std::env::var("HOME").ok()?;
-    let content = std::fs::read_to_string(std::path::Path::new(&home).join(".dsh/.credentials.yaml")).ok()?;
+    let content =
+        std::fs::read_to_string(std::path::Path::new(&home).join(".dsh/.credentials.yaml")).ok()?;
     for prefix in ["DEVLAIN42_API_KEY:", "LYCO_API_KEY:", "LAIN42_API_KEY:"] {
         for line in content.lines() {
             let trimmed = line.trim();
@@ -839,6 +902,7 @@ pub fn built_in_model_providers(
     use ModelProviderInfo as P;
     let openai_provider = P::create_openai_provider(openai_base_url);
     let lyco_provider = P::create_lyco_provider();
+    let deepseek_provider = P::create_deepseek_provider();
     let amazon_bedrock_provider = P::create_amazon_bedrock_provider(/*aws*/ None);
     let amazon_bedrock_runtime_provider =
         P::create_amazon_bedrock_runtime_provider(/*aws*/ None);
@@ -848,6 +912,7 @@ pub fn built_in_model_providers(
     // OpenAI backends, and local OSS providers.
     [
         (LYCO_PROVIDER_ID, lyco_provider),
+        (DEEPSEEK_PROVIDER_ID, deepseek_provider),
         (OPENAI_PROVIDER_ID, openai_provider),
         (AMAZON_BEDROCK_PROVIDER_ID, amazon_bedrock_provider),
         (GCP_PROVIDER_ID, gcp_provider),

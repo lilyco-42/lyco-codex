@@ -2290,17 +2290,26 @@ impl ResponsesHttpExecutor<'_> {
                 result_body_destination.as_ref(),
                 &request.input,
             );
-            let stream_result = client
-                .stream_request_with_observer(request, options, |wire| {
-                    inference_trace_attempt.record_started(
-                        wire.clone(),
-                        self.client
-                            .prepared_prompt_for_trace(&inference_trace_attempt, prompt),
-                        history_ids,
-                        || Ok(None),
-                    );
-                })
-                .await;
+            let wire_api = self.client.state.provider.info().wire_api;
+            let stream_result = match wire_api {
+                WireApi::Chat => {
+                    // Chat-only third-party provider: convert via the relay bridge.
+                    client.stream_request_chat(request, options).await
+                }
+                WireApi::Responses => {
+                    client
+                        .stream_request_with_observer(request, options, |wire| {
+                            inference_trace_attempt.record_started(
+                                wire.clone(),
+                                self.client
+                                    .prepared_prompt_for_trace(&inference_trace_attempt, prompt),
+                                history_ids,
+                                || Ok(None),
+                            );
+                        })
+                        .await
+                }
+            };
 
             match stream_result {
                 Ok(stream) => {
@@ -2936,6 +2945,24 @@ impl ModelClientSession {
                     }
                 }
 
+                ResponsesHttpExecutor::new(&self.client)
+                    .stream_responses_http(
+                        &self.turn_state,
+                        /*expected_auth_owner*/ None,
+                        self.client.event_sender.as_ref(),
+                        prompt,
+                        model_info,
+                        session_telemetry,
+                        sampling,
+                        responses_metadata,
+                        inference_trace,
+                    )
+                    .await
+            }
+            WireApi::Chat => {
+                // Chat-only providers go through the same HTTP executor; the
+                // per-request wire_api branch inside it converts via the relay
+                // Responses<->Chat bridge.
                 ResponsesHttpExecutor::new(&self.client)
                     .stream_responses_http(
                         &self.turn_state,

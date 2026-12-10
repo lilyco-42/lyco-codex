@@ -4232,23 +4232,53 @@ impl App {
                 self.chat_widget.refresh_config_panel(/*notice*/ None);
             }
             AppEvent::Provider(event) => super::provider::handle(self, tui, app_server, event),
-            AppEvent::SwitchProvider { id, name } => {
-                let catalog = lyco_ui::I18nCatalog::load(lyco_ui::active_locale());
-                match crate::app::provider::rpc::set_default_provider(&app_server.request_handle(), &id).await {
-                    Ok(response) => {
-                        let switched = match catalog {
-                            Ok(ref cat) => cat.format_provider_switched(&name),
-                            Err(_) => format!("Default provider switched to: {name}"),
-                        };
-                        self.chat_widget.add_info_message(switched, /*hint*/ None);
-                        if matches!(response.status, codex_app_server_protocol::WriteStatus::OkOverridden) {
-                            self.chat_widget.add_warning_message(
-                                crate::app::provider::rpc::override_reason(response),
-                            );
-                        }
+            AppEvent::OpenDeepSeekKeyPrompt => self.chat_widget.open_deepseek_key_prompt(),
+            AppEvent::SwitchProvider { id, name, api_key } => {
+                use codex_model_provider_info::DEEPSEEK_API_KEY_ENV;
+                use codex_model_provider_info::DEEPSEEK_MODEL;
+                use codex_model_provider_info::DEEPSEEK_PROVIDER_ID;
+
+                if let Some(key) = api_key {
+                    if let Err(err) = crate::app::provider::rpc::save_api_key(DEEPSEEK_API_KEY_ENV, &key) {
+                        self.chat_widget.add_error_message(format!("Could not save API key: {err}"));
+                        return Ok(AppRunControl::Continue);
                     }
-                    Err(err) => self.chat_widget.add_error_message(format!("Could not switch provider: {err}")),
                 }
+                let handle = app_server.request_handle();
+                let result = if id == DEEPSEEK_PROVIDER_ID {
+                    crate::app::provider::rpc::set_provider_and_model(&handle, &id, DEEPSEEK_MODEL, None).await
+                } else {
+                    crate::app::provider::rpc::set_default_provider(&handle, &id).await
+                };
+                self.report_lyco_provider_switch(&name, result);
+            }
+            AppEvent::AddCustomProvider {
+                id,
+                name,
+                base_url,
+                env_key,
+                api_key,
+                model,
+                wire_api,
+            } => {
+                if let Err(err) = crate::app::provider::rpc::save_api_key(&env_key, &api_key) {
+                    self.chat_widget.add_error_message(format!("Could not save API key: {err}"));
+                    return Ok(AppRunControl::Continue);
+                }
+                let provider = serde_json::json!({
+                    "name": name,
+                    "base_url": base_url,
+                    "env_key": env_key,
+                    "wire_api": wire_api,
+                });
+                let result = crate::app::provider::rpc::set_provider_and_model(
+                    &app_server.request_handle(),
+                    &id,
+                    &model,
+                    Some(provider),
+                )
+                .await;
+                self.report_lyco_provider_switch(&name, result);
             }
             AppEvent::OpenConfigEditor(handoff) => {
                 self.cancel_pending_key_chord();
@@ -4562,6 +4592,29 @@ impl App {
         self.chat_widget.submit_op(AppCommand::reload_user_config());
         self.chat_widget
             .refresh_connector_mentions(/*force_refresh*/ true);
+    }
+
+    fn report_lyco_provider_switch(
+        &mut self,
+        name: &str,
+        result: Result<
+            codex_app_server_protocol::ConfigWriteResponse,
+            codex_app_server_client::TypedRequestError,
+        >,
+    ) {
+        match result {
+            Ok(response) => {
+                if response.overridden_metadata.is_some() {
+                    self.chat_widget.add_warning_message(crate::app::provider::rpc::override_reason(response));
+                    return;
+                }
+                let message = lyco_ui::I18nCatalog::load(lyco_ui::active_locale())
+                    .map(|catalog| catalog.format_provider_switched(name))
+                    .unwrap_or_else(|_| format!("Default provider switched to: {name}"));
+                self.chat_widget.add_info_message(message, /*hint*/ None);
+            }
+            Err(err) => self.chat_widget.add_error_message(format!("Could not switch provider: {err}")),
+        }
     }
 
     async fn apply_keymap_clear(&mut self, context: String, action: String) {

@@ -641,6 +641,15 @@ impl ChatWidget {
                     .unwrap_or_else(|_| format!("Usage: /provider [list|status|<provider-id>] (current: {current})"));
                 self.add_info_message(msg, /*hint*/ None);
             }
+            SlashCommand::Skin => {
+                let skins = crate::oorda_lily::list_available_skins();
+                let mut lines = vec!["Lyco Skins (`/skin <name>` to switch, custom skins in `~/.lyco/skins/<name>/`):".to_string()];
+                for (name, desc, active) in skins {
+                    let mark = if active { "✓" } else { " " };
+                    lines.push(format!("  [{mark}] {name} — {desc}"));
+                }
+                self.add_info_message(lines.join("\n"), /*hint*/ None);
+            }
             SlashCommand::Rollback => {
                 let cwd = self.session_cwd().to_path_buf();
                 match lyco_rollback::RollbackManager::detect(&cwd)
@@ -976,6 +985,31 @@ impl ChatWidget {
                     self.add_error_message(msg);
                 }
             }
+            SlashCommand::Skin => {
+                if trimmed.is_empty()
+                    || trimmed.eq_ignore_ascii_case("list")
+                    || trimmed.eq_ignore_ascii_case("status")
+                {
+                    let skins = crate::oorda_lily::list_available_skins();
+                    let mut lines = vec!["Lyco Skins (`/skin <name>` to switch, custom skins in `~/.lyco/skins/<name>/`):".to_string()];
+                    for (name, desc, active) in skins {
+                        let mark = if active { "✓" } else { " " };
+                        lines.push(format!("  [{mark}] {name} — {desc}"));
+                    }
+                    self.add_info_message(lines.join("\n"), /*hint*/ None);
+                } else {
+                    match crate::oorda_lily::switch_active_skin(trimmed) {
+                        Ok(pack) => {
+                            self.add_info_message(
+                                format!("Switched skin to `{}` — {}", pack.name, pack.description),
+                                /*hint*/ None,
+                            );
+                            self.request_redraw();
+                        }
+                        Err(err) => self.add_error_message(err),
+                    }
+                }
+            }
             SlashCommand::Provider => {
                 let catalog = lyco_ui::I18nCatalog::load(lyco_ui::active_locale());
                 let current = self.config.model_provider_id.clone();
@@ -983,10 +1017,20 @@ impl ChatWidget {
                     let msg = catalog
                         .as_ref()
                         .map(|cat| cat.format_provider_usage(&current))
-                        .unwrap_or_else(|_| format!("Usage: /provider [list|status|<provider-id>] (current: {current})"));
+                        .unwrap_or_else(|_| format!("Usage: /provider [add <id> <base_url> <env_key> <model> [responses|chat]|list|status|<provider-id>] (current: {current})"));
                     self.add_info_message(msg, /*hint*/ None);
+                } else if trimmed.eq_ignore_ascii_case("add") {
+                    self.add_info_message(
+                        "/provider add <id> <base_url> <env_key> <model> [responses|chat]".to_string(),
+                        /*hint*/ None,
+                    );
+                } else if let Some(rest) = trimmed.strip_prefix("add ") {
+                    self.add_custom_provider_prompt(rest);
                 } else if trimmed.eq_ignore_ascii_case("list") {
-                    let mut ids: Vec<&String> = self.config.model_providers.keys().collect();
+                    let mut ids: Vec<String> = self.config.model_providers.keys().cloned().collect();
+                    if !ids.iter().any(|id| id == "deepseek") {
+                        ids.push("deepseek".to_string());
+                    }
                     ids.sort();
                     let joined = ids.iter().map(|id| id.as_str()).collect::<Vec<_>>().join(", ");
                     let msg = catalog
@@ -996,15 +1040,23 @@ impl ChatWidget {
                     self.add_info_message(msg, /*hint*/ None);
                 } else {
                     let requested = trimmed.to_string();
-                    if self.config.model_providers.contains_key(&requested) {
-                        let name = self
-                            .config
-                            .model_providers
-                            .get(&requested)
-                            .map(|provider| provider.name.clone())
-                            .unwrap_or_else(|| requested.clone());
-                        self.app_event_tx
-                            .send(AppEvent::SwitchProvider { id: requested, name });
+                    if requested == codex_model_provider_info::DEEPSEEK_PROVIDER_ID {
+                        let provider = codex_model_provider_info::ModelProviderInfo::create_deepseek_provider();
+                        if provider.api_key().is_ok() {
+                            self.app_event_tx.send(AppEvent::SwitchProvider {
+                                id: requested,
+                                name: provider.name,
+                                api_key: None,
+                            });
+                        } else {
+                            self.open_deepseek_key_prompt();
+                        }
+                    } else if let Some(provider) = self.config.model_providers.get(&requested) {
+                        self.app_event_tx.send(AppEvent::SwitchProvider {
+                            id: requested,
+                            name: provider.name.clone(),
+                            api_key: None,
+                        });
                     } else {
                         let msg = catalog
                             .as_ref()
@@ -1535,6 +1587,7 @@ impl ChatWidget {
             | SlashCommand::Rc
             | SlashCommand::Pwd
             | SlashCommand::Provider
+            | SlashCommand::Skin
             | SlashCommand::Usage
             | SlashCommand::DebugConfig
             | SlashCommand::Ps

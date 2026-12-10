@@ -6,6 +6,7 @@
 pub mod brand;
 pub mod i18n;
 pub mod lily;
+pub mod oorda_fx;
 pub mod qr;
 pub mod welcome;
 

@@ -8173,6 +8173,13 @@
             "responses"
           ],
           "type": "string"
+        },
+        {
+          "description": "OpenAI Chat Completions API (`/v1/chat/completions`).\n\nUpstream Codex removed this in 2026 (discussion #7782). Lyco re-enables it locally via the relay's Responses<->Chat bridge so third-party providers that only expose chat can still be used.",
+          "enum": [
+            "chat"
+          ],
+          "type": "string"
         }
       ]
     },
