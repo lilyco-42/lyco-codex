@@ -1,0 +1,17 @@
+[package]
+name = "lyco-web"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Web-facing Lyco agent session broker: isolated workspaces, opaque session IDs, and SSE-ready events"
+
+[dependencies]
+lyco-agent = { path = "../lyco-agent" }
+lyco-config = { path = "../lyco-config" }
+getrandom = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"

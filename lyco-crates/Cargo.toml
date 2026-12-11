@@ -6,6 +6,7 @@ members = [
     "lyco-index",
     "lyco-trust",
     "lyco-agent",
+    "lyco-web",
     "lyco-cli",
 ]
 resolver = "2"

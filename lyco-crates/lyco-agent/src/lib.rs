@@ -104,6 +104,11 @@ impl AgentSession {
         self.tool_index.indexed_count()
     }
 
+    /// 已执行的对话轮数，供 Web 会话看板与配额统计使用。
+    pub fn turn_count(&self) -> u32 {
+        self.turn_counter
+    }
+
     pub fn list_models(&self) -> Result<Vec<String>, AgentError> {
         self.client.list_models()
     }

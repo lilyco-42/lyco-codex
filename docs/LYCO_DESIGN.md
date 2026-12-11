@@ -18,6 +18,7 @@
 | `lyco-rollback` | 对话级版本快照与一键回退：优先 `jj`，无 `jj` 时使用不移动 `HEAD` 的 `git commit-tree` 独立快照                                  | 标准库 + `jj` / `git`                                 |
 | `lyco-index`    | 本机 Rust 工具 `--help` 自探测 + BM25 倒排检索 + 会话高频命令统计与 `lilyco-relay` 技能手册 Markdown 导出                       | `bm25 2.3.2` (MIT)                                    |
 | `lyco-trust`    | 第三方模型真身指纹核验（`config/fingerprints.toml`）+ SPDX 供应链许可证审计                                                     | `toml 0.8`, `serde`                                   |
+| `lyco-web`      | 网页/终端会话中间层：128 位随机会话 ID、独立工作区与历史、容量/TTL、SSE 事件编码（见 `docs/LYCO_WEB_AGENT.md`）                 | `lyco-agent`, `getrandom`, `serde`                    |
 | `lyco-cli`      | `<10ms` 冷启动独立单二进制（`lyco welcome/qr/telemetry/tools/rollback/trust/bench`）                                            | `clap 4`                                              |
 
 ## 3. 与 `codex-rs` 的集成落点
@@ -27,7 +28,16 @@
 - `codex-rs/tui/src/empty_state_animation.rs`：居中默认动画标志替换为外置 Braille 百合花线稿。
 - `codex-rs/tui/src/slash_command.rs` & `chatwidget/slash_dispatch.rs`：注册 `/qr`（`/二维码`）、`/rollback`、`/trust` 指令。
 
-## 4. 供应链与许可证审计
+## 4. Web 集成与 Codex 会话隔离
+
+- `lyco-crates/lyco-web`：把 `lyco-agent::AgentSession` 包装为按连接隔离的会话注册表；
+  每个会话拥有独立历史、模型客户端、回滚快照与 `0700` 工作区，未知/过期 ID 统一拒绝。
+- Web 适配层（P1）只负责 HTTP/SSE/鉴权，不把框架类型带进 `lyco-web`；事件统一为
+  `WebEvent`，可直接输出 SSE 或 WebSocket JSON。
+- Codex app-server 桥接（P2）为每个网页会话分配独立 `CODEX_HOME`、`cwd` 与审批策略，
+  避免 auth/history/cache 串号。完整设计与路线图见 `docs/LYCO_WEB_AGENT.md`。
+
+## 5. 供应链与许可证审计
 
 - 上游底座：`openai/codex`（Apache-2.0），显式规避含未授权闭源衍生代码的第三方仓库。
 - `lyco-crates/` 全量新增依赖均为 **MIT / Apache-2.0 / Unlicense / BSD**，零 GPL/AGPL 传染。
