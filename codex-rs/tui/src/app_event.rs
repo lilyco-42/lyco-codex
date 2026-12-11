@@ -2034,7 +2034,10 @@ pub(crate) enum AppEvent {
     Provider(crate::app::provider::Event),
 
     /// Switch the default model provider for new chats (slash-command entry point).
-    SwitchProvider { id: String, name: String },
+    SwitchProvider {
+        id: String,
+        name: String,
+    },
 
     /// Open an existing editor above the configuration panel.
     OpenConfigEditor(crate::config_panel::ConfigEditorHandoff),
