@@ -39,16 +39,16 @@ lyco-agent::AgentSession     ──  多轮 tool_calls、模型回退、快照
 
 ## 3. 会话隔离模型
 
-| 维度 | P0 已实现 | P1 计划 |
-| :--- | :--- | :--- |
+| 维度     | P0 已实现                                      | P1 计划                              |
+| :------- | :--------------------------------------------- | :----------------------------------- |
 | 会话标识 | 128 位随机十六进制 ID（`SessionId`），不可猜测 | 绑定用户 ID + 设备指纹，支持主动轮换 |
-| 对话历史 | 每会话独立 `AgentSession.messages`，绝不共享 | 持久化到加密存储，支持恢复 |
-| 工作区 | `root/<session-id>/workspace`，Unix `0700` | 每会话独立挂载/沙箱、磁盘配额 |
-| 凭据 | 仅进入该会话的 `RelayClient`，不进日志/看板 | 短期 token、按用户配额、密钥托管 |
-| 回滚快照 | 每会话独立 `RollbackManager`（jj/git） | 快照保留策略与审计导出 |
-| 生命周期 | `max_sessions` 容量 + 空闲 `ttl` 回收 | 分布式租约、优雅排空 |
-| 错误暴露 | 未知/过期 ID 统一 `UnknownSession` | 统一审计事件，禁止枚举探测 |
-| 并发 | 每会话一把 `Mutex`，会话间并行 | `spawn_blocking` 池 + 每用户并发上限 |
+| 对话历史 | 每会话独立 `AgentSession.messages`，绝不共享   | 持久化到加密存储，支持恢复           |
+| 工作区   | `root/<session-id>/workspace`，Unix `0700`     | 每会话独立挂载/沙箱、磁盘配额        |
+| 凭据     | 仅进入该会话的 `RelayClient`，不进日志/看板    | 短期 token、按用户配额、密钥托管     |
+| 回滚快照 | 每会话独立 `RollbackManager`（jj/git）         | 快照保留策略与审计导出               |
+| 生命周期 | `max_sessions` 容量 + 空闲 `ttl` 回收          | 分布式租约、优雅排空                 |
+| 错误暴露 | 未知/过期 ID 统一 `UnknownSession`             | 统一审计事件，禁止枚举探测           |
+| 并发     | 每会话一把 `Mutex`，会话间并行                 | `spawn_blocking` 池 + 每用户并发上限 |
 
 **为什么不用全局 `AgentSession` + 切换 workspace？** 全局实例会共享 `messages`、模型客户端与 learner，任何一次并发请求都会串话；切换 workspace 也无法阻止历史泄露。隔离必须在“会话对象”级别完成。
 
@@ -68,13 +68,13 @@ lyco-agent::AgentSession     ──  多轮 tool_calls、模型回退、快照
 
 ### 4.1 REST/SSE 资源
 
-| 方法 | 路径 | 作用 |
-| :--- | :--- | :--- |
-| `POST` | `/v1/sessions` | 创建会话，返回 `{ "id": "...", "model": "..." }` |
-| `POST` | `/v1/sessions/{id}/turns` | 执行一轮，返回 `{ reply, events, turn_count }` |
-| `GET` | `/v1/sessions` | 会话看板（不含路径/凭据） |
-| `GET` | `/v1/sessions/{id}/events` | SSE 实时事件流（可选：边执行边推送） |
-| `DELETE` | `/v1/sessions/{id}` | 关闭并删除工作区 |
+| 方法     | 路径                       | 作用                                             |
+| :------- | :------------------------- | :----------------------------------------------- |
+| `POST`   | `/v1/sessions`             | 创建会话，返回 `{ "id": "...", "model": "..." }` |
+| `POST`   | `/v1/sessions/{id}/turns`  | 执行一轮，返回 `{ reply, events, turn_count }`   |
+| `GET`    | `/v1/sessions`             | 会话看板（不含路径/凭据）                        |
+| `GET`    | `/v1/sessions/{id}/events` | SSE 实时事件流（可选：边执行边推送）             |
+| `DELETE` | `/v1/sessions/{id}`        | 关闭并删除工作区                                 |
 
 ### 4.2 SSE 事件
 
@@ -113,13 +113,13 @@ for event in &outcome.events {
 
 ## 5. 模块边界（Rule of 4）
 
-| Crate/模块 | 职责 | 依赖 |
-| :--- | :--- | :--- |
-| `lyco-web`（已实现） | 会话注册表、隔离工作区、TTL/容量、事件序列化 | `lyco-agent`、`lyco-config`、`getrandom`、`serde` |
-| `lyco-web-http`（P1） | 可选 `axum` 适配器、SSE/WS、cookie/token 鉴权 | `lyco-web`、`axum`（feature） |
-| `lyco-web-store`（P2） | 会话元数据/快照持久化 | `lyco-web`、SQLite |
-| `lyco-agent`（稳定） | 模型循环、工具执行、回退 | 不变 |
-| `codex-rs/app-server`（复用） | Codex thread/RPC | 通过适配器接入 |
+| Crate/模块                    | 职责                                          | 依赖                                              |
+| :---------------------------- | :-------------------------------------------- | :------------------------------------------------ |
+| `lyco-web`（已实现）          | 会话注册表、隔离工作区、TTL/容量、事件序列化  | `lyco-agent`、`lyco-config`、`getrandom`、`serde` |
+| `lyco-web-http`（P1）         | 可选 `axum` 适配器、SSE/WS、cookie/token 鉴权 | `lyco-web`、`axum`（feature）                     |
+| `lyco-web-store`（P2）        | 会话元数据/快照持久化                         | `lyco-web`、SQLite                                |
+| `lyco-agent`（稳定）          | 模型循环、工具执行、回退                      | 不变                                              |
+| `codex-rs/app-server`（复用） | Codex thread/RPC                              | 通过适配器接入                                    |
 
 ## 6. 安全清单
 
