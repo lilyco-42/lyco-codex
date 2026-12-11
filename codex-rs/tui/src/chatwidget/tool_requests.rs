@@ -282,6 +282,8 @@ impl ChatWidget {
     }
 
     pub(crate) fn handle_exec_approval_now(&mut self, ev: ExecApprovalRequestEvent) {
+        self.bottom_pane
+            .set_oorda_stage(crate::oorda_lily::OordaStage::Decide);
         self.flush_answer_stream_with_separator();
         let subject = if ev.kind == CommandExecutionApprovalKind::WriteStdin {
             "send terminal input".to_string()
@@ -311,6 +313,8 @@ impl ChatWidget {
     }
 
     pub(crate) fn handle_apply_patch_approval_now(&mut self, ev: ApplyPatchApprovalRequestEvent) {
+        self.bottom_pane
+            .set_oorda_stage(crate::oorda_lily::OordaStage::Decide);
         self.flush_answer_stream_with_separator();
 
         let changed_paths = ev.changes.keys().cloned().collect();

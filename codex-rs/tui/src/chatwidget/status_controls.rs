@@ -84,6 +84,10 @@ impl ChatWidget {
         )
     }
 
+    pub(crate) fn oorda_tracker(&self) -> Option<crate::oorda_lily::OordaTracker> {
+        self.bottom_pane.oorda_tracker()
+    }
+
     pub(crate) fn status_line_area(&self) -> ratatui::layout::Rect {
         self.bottom_pane.status_line_area()
     }

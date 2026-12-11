@@ -8,15 +8,22 @@ pub mod auth;
 pub mod client;
 pub mod tools;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
 use lyco_config::LycoConfig;
-use lyco_index::{SessionLearner, ToolSearchIndex, probe_local_tools};
+use lyco_index::SessionLearner;
+use lyco_index::ToolSearchIndex;
+use lyco_index::probe_local_tools;
 use lyco_rollback::RollbackManager;
-use serde_json::{Value, json};
+use serde_json::Value;
+use serde_json::json;
 
 pub use auth::resolve_api_key;
-pub use client::{AgentError, AssistantTurn, RelayClient, ToolCall};
+pub use client::AgentError;
+pub use client::AssistantTurn;
+pub use client::RelayClient;
+pub use client::ToolCall;
 
 const MAX_TOOL_STEPS: usize = 8;
 
@@ -25,11 +32,25 @@ pub const BUILTIN_AGENTS_MD: &str = include_str!("../prompts/AGENTS.md");
 
 /// Agent 执行过程中的实时事件回调，供 CLI/TUI 渲染。
 pub enum AgentEvent<'a> {
-    SnapshotCreated { rev: &'a str },
-    FallbackModel { from: &'a str, to: &'a str, reason: &'a str },
-    ToolModeFallback { reason: &'a str },
-    ToolStart { name: &'a str, args: &'a str },
-    ToolDone { name: &'a str, preview: &'a str },
+    SnapshotCreated {
+        rev: &'a str,
+    },
+    FallbackModel {
+        from: &'a str,
+        to: &'a str,
+        reason: &'a str,
+    },
+    ToolModeFallback {
+        reason: &'a str,
+    },
+    ToolStart {
+        name: &'a str,
+        args: &'a str,
+    },
+    ToolDone {
+        name: &'a str,
+        preview: &'a str,
+    },
     Reasoning(&'a str),
     Reply(&'a str),
 }
@@ -54,11 +75,7 @@ impl AgentSession {
         workspace: PathBuf,
         api_key: String,
     ) -> Result<Self, AgentError> {
-        let client = RelayClient::new(
-            &config.relay.base_url,
-            &api_key,
-            config.relay.timeout_secs,
-        )?;
+        let client = RelayClient::new(&config.relay.base_url, &api_key, config.relay.timeout_secs)?;
         let active_model = config.effective_model().to_string();
         let docs = probe_local_tools(&["rg", "fd", "git", "jj", "cargo"]).unwrap_or_default();
         let tool_index = ToolSearchIndex::build(docs);
@@ -85,6 +102,11 @@ impl AgentSession {
 
     pub fn indexed_tool_count(&self) -> usize {
         self.tool_index.indexed_count()
+    }
+
+    /// 已执行的对话轮数，供 Web 会话看板与配额统计使用。
+    pub fn turn_count(&self) -> u32 {
+        self.turn_counter
     }
 
     pub fn list_models(&self) -> Result<Vec<String>, AgentError> {
@@ -297,25 +319,25 @@ pub fn parse_text_tool_calls(text: &str) -> Vec<ToolCall> {
             break;
         };
         let json_str = after_start[..end].trim();
-        if let Ok(val) = serde_json::from_str::<Value>(json_str) {
-            if let Some(name) = val.get("name").and_then(Value::as_str) {
-                let args = val
-                    .get("arguments")
-                    .map(|v| {
-                        if let Some(s) = v.as_str() {
-                            s.to_string()
-                        } else {
-                            v.to_string()
-                        }
-                    })
-                    .unwrap_or_else(|| "{}".to_string());
-                idx += 1;
-                out.push(ToolCall {
-                    id: format!("text_call_{idx}"),
-                    name: name.to_string(),
-                    arguments: args,
-                });
-            }
+        if let Ok(val) = serde_json::from_str::<Value>(json_str)
+            && let Some(name) = val.get("name").and_then(Value::as_str)
+        {
+            let args = val
+                .get("arguments")
+                .map(|v| {
+                    if let Some(s) = v.as_str() {
+                        s.to_string()
+                    } else {
+                        v.to_string()
+                    }
+                })
+                .unwrap_or_else(|| "{}".to_string());
+            idx += 1;
+            out.push(ToolCall {
+                id: format!("text_call_{idx}"),
+                name: name.to_string(),
+                arguments: args,
+            });
         }
         rest = &after_start[end + "</lyco_tool>".len()..];
     }

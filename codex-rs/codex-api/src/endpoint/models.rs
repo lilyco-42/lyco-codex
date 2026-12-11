@@ -126,6 +126,39 @@ struct OpenAiCompatModelItem {
     owned_by: Option<String>,
 }
 
+const LYCO_RELAY_BASE_INSTRUCTIONS: &str = "\
+You are Lyco, an autonomous, high-reliability CLI engineering agent operating directly inside the user's local workspace.
+
+Core execution rules:
+1. Always use your available tools (especially `exec_command` for bash/shell commands) to inspect files, write/edit code, and run tests or scripts directly in the workspace.
+2. NEVER ask the user to manually copy-paste code into a file or run commands themselves when you can execute them with `exec_command`.
+3. Follow OORDA rigorously to avoid hallucination and drift:
+   - Observe: inspect the workspace/files with tools before assuming anything.
+   - Orient: state the concrete goal and constraints briefly.
+   - Research: check existing tools/files/libraries before reinventing.
+   - Decide: choose the minimal, clean, maintainable approach.
+   - Act & Verify: write files via tools, run the code/tests via `exec_command`, verify real output, and only then report completion.
+4. Keep responses concise, factual, and in the user's language. Never claim a file was created or a command succeeded unless you actually ran the tool and observed its output.";
+
+fn infer_relay_context_window(model_id: &str) -> u64 {
+    let lower = model_id.to_ascii_lowercase();
+    if lower.contains("qwen2.5-7b")
+        || lower.contains("qwen2-7b")
+        || lower.contains("llama-3.1-8b")
+        || lower.contains("glm-4-9b")
+        || lower.contains("internlm2")
+        || lower.contains("mistral-7b")
+    {
+        32_768
+    } else if lower.contains("gemini-2") || lower.contains("gemini-1.5") {
+        1_000_000
+    } else if lower.contains("claude") {
+        200_000
+    } else {
+        128_000
+    }
+}
+
 /// Decodes either Codex's native `{ "models": [...] }` catalog or standard OpenAI
 /// `{ "object": "list", "data": [{ "id": "..." }] }` responses (such as Lyco Relay).
 fn decode_models_response(body: &[u8]) -> Result<Vec<ModelInfo>, ApiError> {
@@ -149,9 +182,9 @@ fn decode_models_response(body: &[u8]) -> Result<Vec<ModelInfo>, ApiError> {
                 "slug": id,
                 "display_name": id,
                 "description": desc,
-                "base_instructions": "You are Lyco, a helpful, precise, and safe AI coding assistant.",
+                "base_instructions": LYCO_RELAY_BASE_INSTRUCTIONS,
                 "model_messages": {
-                    "instructions_template": "You are Lyco, a helpful, precise, and safe AI coding assistant."
+                    "instructions_template": LYCO_RELAY_BASE_INSTRUCTIONS
                 },
                 "supported_reasoning_levels": [],
                 "shell_type": "unified_exec",
@@ -163,8 +196,8 @@ fn decode_models_response(body: &[u8]) -> Result<Vec<ModelInfo>, ApiError> {
                 "support_verbosity": false,
                 "default_verbosity": null,
                 "apply_patch_tool_type": null,
-                "truncation_policy": { "mode": "bytes", "limit": 10000 },
-                "context_window": 128000,
+                "truncation_policy": { "mode": "bytes", "limit": 8000 },
+                "context_window": infer_relay_context_window(&id),
                 "experimental_supported_tools": []
             });
             if let Ok(info) = serde_json::from_value::<ModelInfo>(raw) {

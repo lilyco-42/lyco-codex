@@ -6,7 +6,7 @@ use crate::Command;
 use crate::ProcessMode;
 
 #[tokio::test]
-async fn path_search_stops_at_invalid_candidates() -> anyhow::Result<()> {
+async fn path_search_matches_command_with_invalid_candidates() -> anyhow::Result<()> {
     let root = tempfile::tempdir()?;
     std::fs::create_dir(root.path().join("bin"))?;
     std::os::unix::fs::symlink("loop", root.path().join("loop"))?;
@@ -17,13 +17,20 @@ async fn path_search_stops_at_invalid_candidates() -> anyhow::Result<()> {
         command
             .current_dir(root.path())
             .env("PATH", format!("{candidate}:bin"));
-        let expected = command
-            .inner
-            .spawn()
-            .expect_err("invalid first candidate must stop lookup");
+        // The compatibility launcher may stop or continue depending on libc.
+        let expected = command.inner.output().await;
         command.process_mode(ProcessMode::NewSession);
-        let actual = command.spawn().err().expect("native lookup must stop too");
-        assert_eq!(actual.raw_os_error(), expected.raw_os_error());
+        let actual = command.spawn();
+        match expected {
+            Ok(output) => assert_eq!(actual?.wait_with_output().await?, output),
+            Err(error) => assert_eq!(
+                actual
+                    .err()
+                    .expect("native lookup must stop too")
+                    .raw_os_error(),
+                error.raw_os_error()
+            ),
+        }
     }
     Ok(())
 }

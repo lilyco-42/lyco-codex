@@ -2033,8 +2033,27 @@ pub(crate) enum AppEvent {
 
     Provider(crate::app::provider::Event),
 
+    OpenDeepSeekKeyPrompt,
+
     /// Switch the default model provider for new chats (slash-command entry point).
-    SwitchProvider { id: String, name: String },
+    /// `api_key` is the optional secret to persist for "填 key 即用" presets.
+    SwitchProvider {
+        id: String,
+        name: String,
+        api_key: Option<codex_utils_redacted_string::RedactedString>,
+    },
+
+    /// Add a third-party provider in one step:
+    /// persist its key file, write config, and switch to it.
+    AddCustomProvider {
+        id: String,
+        name: String,
+        base_url: String,
+        env_key: String,
+        api_key: codex_utils_redacted_string::RedactedString,
+        model: String,
+        wire_api: codex_model_provider_info::WireApi,
+    },
 
     /// Open an existing editor above the configuration panel.
     OpenConfigEditor(crate::config_panel::ConfigEditorHandoff),

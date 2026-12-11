@@ -84,6 +84,7 @@ pub(crate) struct StatusIndicatorWidget {
     frame_requester: FrameRequester,
     animations_enabled: bool,
     effects: codex_config::types::TuiEffects,
+    oorda: Option<crate::oorda_lily::OordaTracker>,
 }
 
 // Format elapsed seconds into a compact human-friendly form used by the status line.
@@ -125,7 +126,25 @@ impl StatusIndicatorWidget {
             frame_requester,
             animations_enabled,
             effects,
+            oorda: None,
         }
+    }
+
+    pub(crate) fn oorda_tracker(&self) -> Option<crate::oorda_lily::OordaTracker> {
+        self.oorda
+    }
+
+    pub(crate) fn reset_oorda(&mut self) {
+        self.oorda = Some(crate::oorda_lily::OordaTracker::new());
+    }
+
+    pub(crate) fn set_oorda_stage(&mut self, stage: crate::oorda_lily::OordaStage) -> bool {
+        let tracker = self
+            .oorda
+            .get_or_insert_with(crate::oorda_lily::OordaTracker::new);
+        let changed = tracker.current() != stage;
+        tracker.transition(stage);
+        changed
     }
 
     pub(crate) fn interrupt(&self) {
@@ -307,9 +326,25 @@ impl StatusIndicator<'_> {
         let pretty_elapsed = fmt_elapsed_compact(elapsed_duration.as_secs());
         let progress =
             MotionMode::from_animations_enabled(row.animations_enabled && row.effects.progress);
-        let mut spans = Vec::with_capacity(5);
+        let animated_progress = progress != MotionMode::Reduced;
+        let mut spans = Vec::with_capacity(8);
         let mut label_columns = usize::from(width);
-        if let Some(indicator) = activity_indicator(
+        let oorda_tracker = row.oorda;
+        let is_zh = oorda_tracker.is_some() && crate::oorda_lily::is_zh_locale();
+        let skin = crate::oorda_lily::active_skin_snapshot();
+
+        if let Some(tracker) = oorda_tracker {
+            let stage = tracker.current();
+            let glyph = skin.glyph_at(stage, elapsed_duration, animated_progress);
+            let badge = stage.badge(is_zh);
+            let style = ratatui::style::Style::default().fg(stage.color()).bold();
+            label_columns = label_columns
+                .saturating_sub(UnicodeWidthStr::width(glyph) + UnicodeWidthStr::width(badge) + 2);
+            spans.push(Span::styled(glyph.to_string(), style));
+            spans.push(" ".into());
+            spans.push(Span::styled(badge, style));
+            spans.push(" ".into());
+        } else if let Some(indicator) = activity_indicator(
             Some(self.timer.last_resume_at),
             progress,
             ReducedMotionIndicator::Hidden,
@@ -318,7 +353,12 @@ impl StatusIndicator<'_> {
             spans.push(indicator);
             spans.push(" ".into());
         }
-        spans.extend(row.header_spans(now, label_columns));
+
+        if is_zh && row.header() == "Working" {
+            spans.push(Span::from("处理中"));
+        } else {
+            spans.extend(row.header_spans(now, label_columns));
+        }
         if !spans.is_empty() {
             spans.push(" ".into());
         }
@@ -327,7 +367,11 @@ impl StatusIndicator<'_> {
         {
             spans.push(format!("({pretty_elapsed} • ").dim());
             spans.extend(interrupt_binding.spans());
-            spans.push(" to interrupt)".dim());
+            spans.push(if is_zh {
+                " 中断)".dim()
+            } else {
+                " to interrupt)".dim()
+            });
         } else {
             spans.push(format!("({pretty_elapsed})").dim());
         }
@@ -357,6 +401,14 @@ impl StatusIndicator<'_> {
             header,
             usize::from(width),
         ));
+        if let Some(tracker) = oorda_tracker
+            && skin.show_trail
+        {
+            lines.push(truncate_line_with_ellipsis_if_overflow(
+                tracker.trail_line(is_zh),
+                usize::from(width),
+            ));
+        }
         lines.extend(hook_overflow);
         lines.extend(row.wrapped_details_lines(width));
         lines

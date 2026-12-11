@@ -22,6 +22,18 @@ function Invoke-BestEffort {
     }
 }
 
+function Use-FallbackBuildRoot {
+    param([string]$Reason)
+
+    # GitHub-hosted runners cannot create a Dev Drive VHD (no Hyper-V/admin
+    # storage cmdlets). Keep public CI usable by falling back to the runner's
+    # short temp volume instead of failing the whole job.
+    Write-Warning "$Reason Falling back to the runner temp volume for CI build paths."
+    $Fallback = Join-Path $env:RUNNER_TEMP "codex-ci"
+    New-Item -ItemType Directory -Path $Fallback -Force | Out-Null
+    "CI_BUILD_ROOT=$Fallback" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+}
+
 if ((Test-Path "D:\") -and (Test-DevDrive "D:")) {
     Write-Output "Using existing Dev Drive at D:"
     $Drive = "D:"
@@ -48,7 +60,8 @@ if ((Test-Path "D:\") -and (Test-DevDrive "D:")) {
         $Drive = "$($Volume.DriveLetter):"
 
         if (-not (Test-DevDrive $Drive)) {
-            throw "Provisioned volume at $Drive did not pass Dev Drive verification."
+            Use-FallbackBuildRoot "Provisioned volume at $Drive did not pass Dev Drive verification."
+            return
         }
 
         Invoke-BestEffort { fsutil devdrv trust $Drive } "Trusting Dev Drive $Drive"
@@ -56,7 +69,8 @@ if ((Test-Path "D:\") -and (Test-DevDrive "D:")) {
 
         Write-Output "Using Dev Drive at $Drive"
     } catch {
-        throw "Failed to create Dev Drive: $($_.Exception.Message)"
+        Use-FallbackBuildRoot "Failed to create Dev Drive: $($_.Exception.Message)"
+        return
     }
 }
 

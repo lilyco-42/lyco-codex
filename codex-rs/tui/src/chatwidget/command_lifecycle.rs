@@ -310,6 +310,8 @@ impl ChatWidget {
         }
         // Ensure the status indicator is visible while the command runs.
         self.bottom_pane.ensure_status_indicator();
+        let oorda_stage = crate::oorda_lily::OordaStage::classify_shell_command(&command.join(" "));
+        self.bottom_pane.set_oorda_stage(oorda_stage);
         let parsed_cmd = self.annotate_skill_reads_in_parsed_cmd(parsed_cmd);
         self.running_commands.insert(
             id.clone(),

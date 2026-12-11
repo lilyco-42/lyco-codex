@@ -343,6 +343,7 @@ pub(crate) struct BottomPane {
 
     /// Inline status indicator shown above the composer while a task is running.
     status: Option<StatusIndicatorWidget>,
+    last_oorda: Option<crate::oorda_lily::OordaTracker>,
     /// Running-hook summary supplied by the lifecycle owner after its reveal delay.
     hook_status_message: Option<String>,
     inline_banner: Option<actionable_banner::InlineBanner>,
@@ -439,6 +440,7 @@ impl BottomPane {
             disable_paste_burst,
             is_task_running: false,
             status: None,
+            last_oorda: None,
             hook_status_message: None,
             inline_banner: None,
             status_timer: crate::status_indicator_widget::StatusTimer::default(),
@@ -1408,6 +1410,30 @@ impl BottomPane {
             return true;
         }
         false
+    }
+
+    pub(crate) fn reset_oorda_stage(&mut self) {
+        if let Some(status) = self.status.as_mut() {
+            status.reset_oorda();
+            self.last_oorda = status.oorda_tracker();
+            self.request_redraw();
+        }
+    }
+
+    pub(crate) fn set_oorda_stage(&mut self, stage: crate::oorda_lily::OordaStage) {
+        if let Some(status) = self.status.as_mut()
+            && status.set_oorda_stage(stage)
+        {
+            self.last_oorda = status.oorda_tracker();
+            self.request_redraw();
+        }
+    }
+
+    pub(crate) fn oorda_tracker(&self) -> Option<crate::oorda_lily::OordaTracker> {
+        self.status
+            .as_ref()
+            .and_then(StatusIndicatorWidget::oorda_tracker)
+            .or(self.last_oorda)
     }
 
     /// Show the transient "press again to quit" hint for `key`.
