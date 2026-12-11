@@ -342,7 +342,8 @@ class InstallShTest(unittest.TestCase):
             updater_record.parent.mkdir(parents=True)
             updater_record.write_text(
                 json.dumps(
-                    {"pid": os.getpid(), "processStartTime": process_start_time()}
+                    {"pid": os.getpid(), "processStartTime": process_start_time()},
+                    ensure_ascii=False,
                 )
             )
             old_updater, _ = run_installer_in(
@@ -508,8 +509,12 @@ class InstallShTest(unittest.TestCase):
                     capture_output=True,
                 )
             # A helper can outlive its parent CLI; retain its whole release.
-            with subprocess.Popen([str(helper), "300"]) as running:
+            # Some distributions implement sleep as a multicall binary. Preserve
+            # its invocation name while executing the copy inside the release.
+            with subprocess.Popen(["sleep", "300"], executable=str(helper)) as running:
                 try:
+                    with self.assertRaises(subprocess.TimeoutExpired):
+                        running.wait(timeout=0.2)
                     second, _ = run_installer_in(
                         root, versions[1], **install_options[versions[1]]
                     )
@@ -623,8 +628,12 @@ class InstallShTest(unittest.TestCase):
                             readable, "installer did not attempt retirement"
                         )
                         self.assertEqual(os.read(ready_fd, 128), b"ready\n")
-                        with subprocess.Popen([str(helper), "300"]) as late_helper:
+                        with subprocess.Popen(
+                            ["sleep", "300"], executable=str(helper)
+                        ) as late_helper:
                             try:
+                                with self.assertRaises(subprocess.TimeoutExpired):
+                                    late_helper.wait(timeout=0.2)
                                 os.write(resume_fd, b"continue\n")
                                 raced, _ = installing.result(timeout=30)
                                 self.assertEqual(raced.returncode, 0, raced.stderr)
@@ -690,7 +699,8 @@ class InstallShTest(unittest.TestCase):
             updater_record.parent.mkdir(parents=True)
             updater_record.write_text(
                 json.dumps(
-                    {"pid": os.getpid(), "processStartTime": process_start_time()}
+                    {"pid": os.getpid(), "processStartTime": process_start_time()},
+                    ensure_ascii=False,
                 )
             )
 
