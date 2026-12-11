@@ -32,8 +32,8 @@
 
 - `lyco-crates/lyco-web`：把 `lyco-agent::AgentSession` 包装为按连接隔离的会话注册表；
   每个会话拥有独立历史、模型客户端、回滚快照与 `0700` 工作区，未知/过期 ID 统一拒绝。
-- Web 适配层（P1）只负责 HTTP/SSE/鉴权，不把框架类型带进 `lyco-web`；事件统一为
-  `WebEvent`，可直接输出 SSE 或 WebSocket JSON。
+- Web 适配层 `lyco-crates/lyco-web-http`（已实现）只负责 HTTP/SSE/鉴权，不把框架类型带进
+  `lyco-web`；事件统一为 `WebEvent`，可直接输出 SSE 或 WebSocket JSON。
 - Codex app-server 桥接（P2）为每个网页会话分配独立 `CODEX_HOME`、`cwd` 与审批策略，
   避免 auth/history/cache 串号。完整设计与路线图见 `docs/LYCO_WEB_AGENT.md`。
 

@@ -202,10 +202,10 @@ fn run_write_file(workspace: &Path, args: &Value) -> String {
         return "error: missing 'content'".into();
     };
     let path = resolve_path(workspace, path_str);
-    if let Some(parent) = path.parent() {
-        if let Err(err) = std::fs::create_dir_all(parent) {
-            return format!("error creating parent dir: {err}");
-        }
+    if let Some(parent) = path.parent()
+        && let Err(err) = std::fs::create_dir_all(parent)
+    {
+        return format!("error creating parent dir: {err}");
     }
     match std::fs::write(&path, content) {
         Ok(()) => format!("wrote {} bytes to {}", content.len(), path.display()),

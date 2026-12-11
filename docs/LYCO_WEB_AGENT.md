@@ -1,6 +1,6 @@
 # Lyco Web Agent 与 Codex 会话隔离（设计 + 落地）
 
-> 状态：P0 会话中间层已实现（`lyco-crates/lyco-web`），HTTP/SSE 适配器与 Codex app-server 桥接为下一阶段。
+> 状态：P0 会话中间层（`lyco-crates/lyco-web`）与 P1 HTTP/SSE 适配器（`lyco-crates/lyco-web-http`）已实现并通过测试；Codex app-server 桥接为下一阶段。
 > 关联：`docs/LYCO_DESIGN.md`、`lyco-crates/lyco-agent`、`codex-rs/app-server`、`sdk/typescript`、`lilyco-relay`。
 
 ## 1. 目标与非目标
@@ -25,8 +25,8 @@ Browser / Webview / Mobile
         ▼
 Edge: dev.lain42.top / Relay  ──  鉴权、限流、TLS、审计
         ▼
-Web Gateway（薄适配层，可选用 axum/axum-lite）
-        │  Rust API（无框架依赖）
+Web Gateway: lyco-web-http（axum）
+        │  可选适配层：REST + SSE + CORS + Bearer
         ▼
 lyco-web::WebSessionManager  ──  会话注册表、隔离、TTL、容量
         ▼
@@ -35,20 +35,21 @@ lyco-agent::AgentSession     ──  多轮 tool_calls、模型回退、快照
 本地工具 / 回滚(jj|git) / Relay 模型
 ```
 
-关键原则：**Agent 循环不知道 HTTP，Web 层不知道模型细节**。`lyco-web` 只做“把一次连接映射成一个隔离的 `AgentSession`，并把事件变成可序列化数据”。
+关键原则：**Agent 循环不知道 HTTP，Web 层不知道模型细节**。`lyco-web` 只做“把一次连接映射成一个隔离的 `AgentSession`，并把事件变成可序列化数据”；`lyco-web-http` 是可替换的薄适配器。
 
 ## 3. 会话隔离模型
 
-| 维度     | P0 已实现                                      | P1 计划                              |
-| :------- | :--------------------------------------------- | :----------------------------------- |
-| 会话标识 | 128 位随机十六进制 ID（`SessionId`），不可猜测 | 绑定用户 ID + 设备指纹，支持主动轮换 |
-| 对话历史 | 每会话独立 `AgentSession.messages`，绝不共享   | 持久化到加密存储，支持恢复           |
-| 工作区   | `root/<session-id>/workspace`，Unix `0700`     | 每会话独立挂载/沙箱、磁盘配额        |
-| 凭据     | 仅进入该会话的 `RelayClient`，不进日志/看板    | 短期 token、按用户配额、密钥托管     |
-| 回滚快照 | 每会话独立 `RollbackManager`（jj/git）         | 快照保留策略与审计导出               |
-| 生命周期 | `max_sessions` 容量 + 空闲 `ttl` 回收          | 分布式租约、优雅排空                 |
-| 错误暴露 | 未知/过期 ID 统一 `UnknownSession`             | 统一审计事件，禁止枚举探测           |
-| 并发     | 每会话一把 `Mutex`，会话间并行                 | `spawn_blocking` 池 + 每用户并发上限 |
+| 维度     | 已实现                                           | 后续                                 |
+| :------- | :----------------------------------------------- | :----------------------------------- |
+| 会话标识 | 128 位随机十六进制 ID（`SessionId`），不可猜测   | 绑定用户 ID + 设备指纹，支持主动轮换 |
+| 对话历史 | 每会话独立 `AgentSession.messages`，绝不共享     | 持久化到加密存储，支持恢复           |
+| 工作区   | `root/<session-id>/workspace`，Unix `0700`       | 每会话独立挂载/沙箱、磁盘配额        |
+| 凭据     | 仅进入该会话的 `RelayClient`，不进日志/看板      | 短期 token、按用户配额、密钥托管     |
+| 回滚快照 | 每会话独立 `RollbackManager`（jj/git）           | 快照保留策略与审计导出               |
+| 生命周期 | `max_sessions` 容量 + 空闲 `ttl` 回收            | 分布式租约、优雅排空                 |
+| 错误暴露 | 未知/过期 ID 统一 `UnknownSession`               | 统一审计事件，禁止枚举探测           |
+| 并发     | 每会话一把 `Mutex`，会话间并行；阻塞调用进线程池 | 每用户并发上限、分布式限流           |
+| 网关鉴权 | `Authorization: Bearer <token>`，常量时间比较    | 每用户 token、会话归属校验、OIDC     |
 
 **为什么不用全局 `AgentSession` + 切换 workspace？** 全局实例会共享 `messages`、模型客户端与 learner，任何一次并发请求都会串话；切换 workspace 也无法阻止历史泄露。隔离必须在“会话对象”级别完成。
 
@@ -68,13 +69,19 @@ lyco-agent::AgentSession     ──  多轮 tool_calls、模型回退、快照
 
 ### 4.1 REST/SSE 资源
 
-| 方法     | 路径                       | 作用                                             |
-| :------- | :------------------------- | :----------------------------------------------- |
-| `POST`   | `/v1/sessions`             | 创建会话，返回 `{ "id": "...", "model": "..." }` |
-| `POST`   | `/v1/sessions/{id}/turns`  | 执行一轮，返回 `{ reply, events, turn_count }`   |
-| `GET`    | `/v1/sessions`             | 会话看板（不含路径/凭据）                        |
-| `GET`    | `/v1/sessions/{id}/events` | SSE 实时事件流（可选：边执行边推送）             |
-| `DELETE` | `/v1/sessions/{id}`        | 关闭并删除工作区                                 |
+| 方法     | 路径                             | 作用                                                    |
+| :------- | :------------------------------- | :------------------------------------------------------ |
+| `GET`    | `/healthz`                       | 健康检查（唯一不需要 token 的路由）                     |
+| `POST`   | `/v1/sessions`                   | 创建会话，返回 `{ id, model, created_at_unix_ms, ... }` |
+| `POST`   | `/v1/sessions/{id}/turns`        | 执行一轮，返回 `{ reply, events, turn_count }`          |
+| `POST`   | `/v1/sessions/{id}/turns/stream` | 执行一轮并以 SSE 边执行边推送                           |
+| `GET`    | `/v1/sessions`                   | 会话看板（不含路径/凭据）                               |
+| `GET`    | `/v1/sessions/{id}`              | 单个会话看板                                            |
+| `DELETE` | `/v1/sessions/{id}`              | 关闭并删除工作区                                        |
+
+除 `/healthz` 外都需要 `Authorization: Bearer <LYCO_GATEWAY_TOKEN>`。模型 API key 只从服务端配置读取，浏览器不接触它。
+
+事件流用 `POST .../turns/stream` 而不是 `GET`，因为一轮对话需要携带 `input` 请求体；浏览器可用 `fetch` + `ReadableStream` 消费，WebSocket 只是同一份事件的另一种封装。
 
 ### 4.2 SSE 事件
 
@@ -88,44 +95,86 @@ event: reply
 data: {"type":"reply","text":"..."}
 ```
 
-事件类型：`snapshot`、`fallback_model`、`tool_mode_fallback`、`tool_start`、`tool_done`、`reasoning`、`reply`。
+事件类型：`snapshot`、`fallback_model`、`tool_mode_fallback`、`tool_start`、`tool_done`、`reasoning`、`reply`。流结束时总会再发送一个终止事件：
 
-前端只需 `EventSource` 或 `fetch` 流式读取，无需理解 Agent 内部状态机。
+```text
+event: done
+data: {"type":"done","turn_count":1}
+```
 
-### 4.3 最小调用示例
+失败时发送 `event: error`，其 `message` 已脱敏，不包含路径、凭据或上游响应细节。
+
+前端只需 `fetch` 流式读取或 WebSocket，无需理解 Agent 内部状态机。
+
+### 4.3 启动网关
 
 ```rust
+use std::net::SocketAddr;
+use std::sync::Arc;
 use std::time::Duration;
 use lyco_config::LycoConfig;
-use lyco_web::WebSessionManager;
+use lyco_web_http::{WebHttpConfig, WebHttpState, serve};
 
-let manager = WebSessionManager::new("/var/lib/lyco/sessions", Duration::from_secs(3600), 64)?;
-let id = manager.create_session(LycoConfig::load_default()?, api_key)?;
+let state = Arc::new(WebHttpState::new(WebHttpConfig {
+    sessions_root: "/var/lib/lyco/sessions".into(),
+    token: std::env::var("LYCO_GATEWAY_TOKEN")?,
+    api_key: std::env::var("LYCO_RELAY_API_KEY")?,
+    lyco: LycoConfig::load_default()?,
+    ttl: Duration::from_secs(3600),
+    max_sessions: 64,
+    allowed_origin: Some("https://dev.lain42.top".into()),
+})?);
+serve(state, "127.0.0.1:8787".parse::<SocketAddr>()?).await?;
+```
 
-let outcome = manager.send_turn(id.as_str(), "检查这个仓库的 CI 配置")?;
-for event in &outcome.events {
-    // SSE: response.write_all(event.to_sse().as_bytes()).await?;
-    // WebSocket: socket.send(serde_json::to_string(event)?).await?;
+也可以把 `state.router()` 直接挂到现有 axum 服务，或换成别的框架：`lyco-web` 本身不依赖 HTTP，同步的 `send_turn` / `stream_turn` 只需放进阻塞线程池。
+
+### 4.4 浏览器最小调用
+
+```js
+const base = "https://dev.lain42.top/agent";
+const headers = {
+  "authorization": `Bearer ${gatewayToken}`,
+  "content-type": "application/json",
+};
+
+const { id } = await fetch(`${base}/v1/sessions`, {
+  method: "POST",
+  headers,
+}).then((r) => r.json());
+
+const response = await fetch(`${base}/v1/sessions/${id}/turns/stream`, {
+  method: "POST",
+  headers,
+  body: JSON.stringify({ input: "检查这个仓库的 CI 配置" }),
+});
+
+const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+for (;;) {
+  const { value, done } = await reader.read();
+  if (done) break;
+  // 按空行切分 SSE 记录，value 里是 event:/data: 文本
+  render(value);
 }
 ```
 
-`send_turn` 是同步阻塞调用；HTTP 适配器应放入 `spawn_blocking`，并用每会话锁保证同一会话内串行、会话间并行。
+`send_turn` / `stream_turn` 是同步阻塞调用；`lyco-web-http` 用 `spawn_blocking` 执行，并用每会话锁保证同一会话内串行、会话间并行。
 
 ## 5. 模块边界（Rule of 4）
 
-| Crate/模块                    | 职责                                          | 依赖                                              |
-| :---------------------------- | :-------------------------------------------- | :------------------------------------------------ |
-| `lyco-web`（已实现）          | 会话注册表、隔离工作区、TTL/容量、事件序列化  | `lyco-agent`、`lyco-config`、`getrandom`、`serde` |
-| `lyco-web-http`（P1）         | 可选 `axum` 适配器、SSE/WS、cookie/token 鉴权 | `lyco-web`、`axum`（feature）                     |
-| `lyco-web-store`（P2）        | 会话元数据/快照持久化                         | `lyco-web`、SQLite                                |
-| `lyco-agent`（稳定）          | 模型循环、工具执行、回退                      | 不变                                              |
-| `codex-rs/app-server`（复用） | Codex thread/RPC                              | 通过适配器接入                                    |
+| Crate/模块                    | 职责                                         | 依赖                                              |
+| :---------------------------- | :------------------------------------------- | :------------------------------------------------ |
+| `lyco-web`（已实现）          | 会话注册表、隔离工作区、TTL/容量、事件序列化 | `lyco-agent`、`lyco-config`、`getrandom`、`serde` |
+| `lyco-web-http`（已实现）     | `axum` REST/SSE 适配器、Bearer 鉴权、CORS    | `lyco-web`、`axum 0.8`、`tokio`、`tokio-stream`   |
+| `lyco-web-store`（P2）        | 会话元数据/快照持久化                        | `lyco-web`、SQLite                                |
+| `lyco-agent`（稳定）          | 模型循环、工具执行、回退                     | 不变                                              |
+| `codex-rs/app-server`（复用） | Codex thread/RPC                             | 通过适配器接入                                    |
 
 ## 6. 安全清单
 
-- **鉴权**：网关校验用户 token，会话 ID 不能作为唯一凭据；`/sessions/{id}` 必须校验归属。
+- **鉴权**：网关校验 Bearer token；会话 ID 是不透明随机值，但仍需在 P1.5 绑定用户归属，防止拿到 ID 即访问。
 - **目录穿越**：`close/reap` 只删除 canonicalize 后仍位于 root 内的目录（已实现）。
-- **密钥**：只存内存；事件与看板不包含 API key；日志脱敏。
+- **密钥**：模型 API key 只在服务端内存；事件、看板与错误响应不包含它；日志脱敏。
 - **审批**：Web 默认 `standard`；危险命令黑名单即便 `yolo` 也生效。
 - **资源**：`max_sessions`、`ttl`、每轮最大工具步数（`lyco-agent` 已限 8 步）。
 - **审计**：记录 session 创建/关闭/模型回退，不记录完整 prompt 与密钥。
@@ -144,12 +193,20 @@ for event in &outcome.events {
 cd lyco-crates && cargo test -p lyco-web
 ```
 
-### P1（Web 适配器，下一 PR）
+### P1（HTTP/SSE 适配器，已完成）
 
-1. 新增 `lyco-web-http`（feature-gated），提供上表 REST/SSE 路由。
-2. 用 `spawn_blocking` + 每会话串行队列执行 `send_turn`。
-3. 接入 `dev.lain42.top` 鉴权与限流；SSE 心跳与断线重连。
-4. 端到端测试：两个并发用户互不可见；关闭会话后无法重放。
+- `lyco-web-http` 提供 REST + SSE 路由，`spawn_blocking` 执行阻塞 Agent 调用。
+- Bearer token（常量时间比较）、可选 CORS、32 KiB 输入上限、`max_sessions`/`ttl`。
+- 终止事件 `done` / `error`；未知会话在建立流之前返回 404。
+- 集成测试：`lyco-crates/lyco-web-http/tests/http_isolation.rs`（鉴权、隔离、删除作用域、容量、输入上限、CORS）。
+
+验收命令：
+
+```bash
+cd lyco-crates && cargo test -p lyco-web -p lyco-web-http
+```
+
+**尚未完成（需要部署信息）**：把网关挂到 `dev.lain42.top/agent`、接入每用户 token 与限流、SSE 心跳参数调优。这些需要生产路由授权。
 
 ### P2（Codex app-server 桥接）
 
@@ -167,5 +224,6 @@ cd lyco-crates && cargo test -p lyco-web
 - [x] 未知/过期 ID 不泄露存在性，且不能执行。
 - [x] 容量与 TTL 能限制资源。
 - [x] 事件可直接编码为 SSE。
-- [ ] P1：HTTP 适配器并发隔离测试与鉴权测试。
+- [x] P1：HTTP 层鉴权、会话隔离、删除作用域、容量与输入上限测试通过。
+- [ ] P1.5：每用户 token / 会话归属校验与生产路由接入。
 - [ ] P2：app-server 进程级隔离与审批流测试。

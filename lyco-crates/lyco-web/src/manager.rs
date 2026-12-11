@@ -13,6 +13,7 @@ use std::time::UNIX_EPOCH;
 
 use lyco_agent::AgentSession;
 use lyco_config::LycoConfig;
+use serde::Serialize;
 
 use crate::event::WebEvent;
 
@@ -59,7 +60,7 @@ pub enum WebError {
 }
 
 /// 单轮执行结果，事件顺序与实际工具调用一致。
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TurnOutcome {
     pub reply: String,
     pub events: Vec<WebEvent>,
@@ -67,7 +68,7 @@ pub struct TurnOutcome {
 }
 
 /// 会话看板条目（不含绝对路径与任何凭据）。
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SessionSummary {
     pub id: String,
     pub model: String,
@@ -156,6 +157,20 @@ impl WebSessionManager {
 
     /// 在指定会话中执行一轮完整对话。返回的事件可直接编码为 SSE。
     pub fn send_turn(&self, id: &str, input: &str) -> Result<TurnOutcome, WebError> {
+        self.stream_turn(id, input, &mut |_| {})
+    }
+
+    /// 执行一轮对话，并在每个事件产生时同步回调 `sink`。
+    ///
+    /// `sink` 在持有该会话锁期间被调用，因此同一会话内的事件严格有序；
+    /// 不同会话使用不同的锁，可以并行执行。HTTP/SSE 适配器通常在这里
+    /// 把事件写入 channel，而不是先收集再回放。
+    pub fn stream_turn(
+        &self,
+        id: &str,
+        input: &str,
+        sink: &mut dyn FnMut(&WebEvent),
+    ) -> Result<TurnOutcome, WebError> {
         let slot = self.lookup(id)?;
         self.touch(&slot);
 
@@ -165,7 +180,9 @@ impl WebSessionManager {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut events = Vec::new();
         let reply = session.send_turn(input, |event| {
-            events.push(WebEvent::from(event));
+            let event = WebEvent::from(event);
+            sink(&event);
+            events.push(event);
         })?;
         let turn_count = session.turn_count();
         drop(session);
@@ -193,25 +210,20 @@ impl WebSessionManager {
         let sessions = self.lock_sessions();
         let mut summaries: Vec<SessionSummary> = sessions
             .iter()
-            .map(|(id, slot)| {
-                let session = slot
-                    .session
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                SessionSummary {
-                    id: id.as_str().to_string(),
-                    model: session.active_model.clone(),
-                    created_at_unix_ms: unix_ms(slot.created_at),
-                    idle_secs: now
-                        .duration_since(*slot.last_used.lock().unwrap_or_else(|e| e.into_inner()))
-                        .unwrap_or_default()
-                        .as_secs(),
-                    turns: session.turn_count(),
-                }
-            })
+            .map(|(id, slot)| summarize(id, slot, now))
             .collect();
         summaries.sort_by_key(|summary| (summary.created_at_unix_ms, summary.id.clone()));
         summaries
+    }
+
+    /// 读取单个会话的看板信息；未知 ID 返回 `UnknownSession`。
+    pub fn session_summary(&self, id: &str) -> Result<SessionSummary, WebError> {
+        let slot = self.lookup(id)?;
+        Ok(summarize(
+            &SessionId(id.to_string()),
+            &slot,
+            SystemTime::now(),
+        ))
     }
 
     /// 回收空闲超时的会话，返回回收数量。工作区删除失败不会阻断其它会话。
@@ -276,6 +288,23 @@ impl WebSessionManager {
             return Ok(());
         }
         fs::remove_dir_all(canonical)
+    }
+}
+
+fn summarize(id: &SessionId, slot: &SessionSlot, now: SystemTime) -> SessionSummary {
+    let session = slot
+        .session
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    SessionSummary {
+        id: id.as_str().to_string(),
+        model: session.active_model.clone(),
+        created_at_unix_ms: unix_ms(slot.created_at),
+        idle_secs: now
+            .duration_since(*slot.last_used.lock().unwrap_or_else(|e| e.into_inner()))
+            .unwrap_or_default()
+            .as_secs(),
+        turns: session.turn_count(),
     }
 }
 

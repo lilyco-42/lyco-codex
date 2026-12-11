@@ -319,25 +319,25 @@ pub fn parse_text_tool_calls(text: &str) -> Vec<ToolCall> {
             break;
         };
         let json_str = after_start[..end].trim();
-        if let Ok(val) = serde_json::from_str::<Value>(json_str) {
-            if let Some(name) = val.get("name").and_then(Value::as_str) {
-                let args = val
-                    .get("arguments")
-                    .map(|v| {
-                        if let Some(s) = v.as_str() {
-                            s.to_string()
-                        } else {
-                            v.to_string()
-                        }
-                    })
-                    .unwrap_or_else(|| "{}".to_string());
-                idx += 1;
-                out.push(ToolCall {
-                    id: format!("text_call_{idx}"),
-                    name: name.to_string(),
-                    arguments: args,
-                });
-            }
+        if let Ok(val) = serde_json::from_str::<Value>(json_str)
+            && let Some(name) = val.get("name").and_then(Value::as_str)
+        {
+            let args = val
+                .get("arguments")
+                .map(|v| {
+                    if let Some(s) = v.as_str() {
+                        s.to_string()
+                    } else {
+                        v.to_string()
+                    }
+                })
+                .unwrap_or_else(|| "{}".to_string());
+            idx += 1;
+            out.push(ToolCall {
+                id: format!("text_call_{idx}"),
+                name: name.to_string(),
+                arguments: args,
+            });
         }
         rest = &after_start[end + "</lyco_tool>".len()..];
     }
