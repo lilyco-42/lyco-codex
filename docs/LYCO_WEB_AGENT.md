@@ -198,7 +198,7 @@ cd lyco-crates && cargo test -p lyco-web
 - `lyco-web-http` 提供 REST + SSE 路由，`spawn_blocking` 执行阻塞 Agent 调用。
 - Bearer token（常量时间比较）、可选 CORS、32 KiB 输入上限、`max_sessions`/`ttl`。
 - 终止事件 `done` / `error`；未知会话在建立流之前返回 404。
-- 集成测试：`lyco-crates/lyco-web-http/tests/http_isolation.rs`（鉴权、隔离、删除作用域、容量、输入上限、CORS）。
+- 集成测试：`lyco-crates/lyco-web-http/tests/http_isolation.rs`（鉴权、隔离、删除作用域、容量、输入上限、并发创建、CORS）。
 
 验收命令：
 
@@ -224,6 +224,6 @@ cd lyco-crates && cargo test -p lyco-web -p lyco-web-http
 - [x] 未知/过期 ID 不泄露存在性，且不能执行。
 - [x] 容量与 TTL 能限制资源。
 - [x] 事件可直接编码为 SSE。
-- [x] P1：HTTP 层鉴权、会话隔离、删除作用域、容量与输入上限测试通过。
+- [x] P1：HTTP 层鉴权、会话隔离、删除作用域、容量、输入上限与并发创建测试通过。
 - [ ] P1.5：每用户 token / 会话归属校验与生产路由接入。
 - [ ] P2：app-server 进程级隔离与审批流测试。

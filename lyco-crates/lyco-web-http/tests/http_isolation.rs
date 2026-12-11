@@ -259,6 +259,35 @@ async fn capacity_and_input_limits_are_enforced_before_execution() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn concurrent_creation_keeps_each_session_distinct() {
+    let temp = tempfile::tempdir().unwrap();
+    let state = state(temp.path(), 4);
+
+    let (first, second, third, fourth) = tokio::join!(
+        create(&state),
+        create(&state),
+        create(&state),
+        create(&state)
+    );
+
+    let mut ids: Vec<String> = [first, second, third, fourth]
+        .iter()
+        .map(|session| session["id"].as_str().unwrap().to_string())
+        .collect();
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids.len(), 4, "concurrent creates must not share IDs");
+    assert_eq!(state.session_count(), 4);
+
+    for id in &ids {
+        assert!(
+            state.manager().root().join(id).join("workspace").is_dir(),
+            "every concurrent session owns its workspace"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn cors_only_allows_the_configured_origin() {
     let temp = tempfile::tempdir().unwrap();
     let state = state_with_origin(temp.path(), 4, Some("https://app.example"));
