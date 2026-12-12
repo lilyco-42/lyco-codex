@@ -8,12 +8,14 @@ jobs:
     name: Blob size policy
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
       contents: read
     steps:
-      - uses: openai/fence@e017427978b91977d79a3023842166ab79b5b816 # pin@v0.12.2
+      - uses: openai/fence@6782d29c6b53c857e5a19ac0cc890169c4513bdf # pin@v0.15.0
         with:
           mode: audit
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        id: checkout
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -49,5 +51,5 @@ jobs:
             --allowlist .github/blob-size-allowlist.txt
 
       - name: Check for a clean worktree
-        if: always() && !cancelled()
+        if: always() && !cancelled() && steps.checkout.outcome == 'success'
         uses: ./.github/actions/check-clean-worktree
