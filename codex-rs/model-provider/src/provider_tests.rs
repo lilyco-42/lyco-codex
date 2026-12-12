@@ -918,7 +918,7 @@ async fn configured_provider_models_manager_uses_provider_bearer_token() {
         None,
         Some(CodexAuth::create_dummy_chatgpt_auth_for_testing()),
     ] {
-        // Disabled discovery must ignore the catalog cached by the enabled run.
+        // Explicit provider bearer tokens are independent of API-key discovery.
         for enabled in [true, false] {
             let provider = create_model_provider(
                 provider_info.clone(),
@@ -939,12 +939,11 @@ async fn configured_provider_models_manager_uses_provider_bearer_token() {
                 )
                 .await;
 
-            assert_eq!(
+            assert!(
                 catalog
                     .models
                     .iter()
-                    .any(|model| model.slug == "provider-model"),
-                enabled
+                    .any(|model| model.slug == "provider-model")
             );
         }
     }

@@ -44,7 +44,9 @@ pub(crate) fn with_border_with_inner_width(
 pub(crate) fn codex_title(version: &str) -> Vec<Span<'static>> {
     let tagline = lyco_ui::I18nCatalog::load(lyco_ui::active_locale())
         .map(|cat| format!(" · {} · {}", cat.subtitle, cat.pillars_line()))
-        .unwrap_or_else(|_| " · AI Agent · Coding Assistant · Stable · Secure · Fast · Trusted".into());
+        .unwrap_or_else(|_| {
+            " · AI Agent · Coding Assistant · Stable · Secure · Fast · Trusted".into()
+        });
     vec![
         ">_ ".fg(accent_color()),
         "LYCO".bold(),

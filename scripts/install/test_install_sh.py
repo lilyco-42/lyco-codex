@@ -342,7 +342,8 @@ class InstallShTest(unittest.TestCase):
             updater_record.parent.mkdir(parents=True)
             updater_record.write_text(
                 json.dumps(
-                    {"pid": os.getpid(), "processStartTime": process_start_time()}
+                    {"pid": os.getpid(), "processStartTime": process_start_time()},
+                    ensure_ascii=False,
                 )
             )
             old_updater, _ = run_installer_in(
@@ -499,17 +500,27 @@ class InstallShTest(unittest.TestCase):
             self.assertEqual(first.returncode, 0, first.stderr)
             oldest = releases / f"{versions[0]}-{target}"
             helper = oldest / "bin/codex-code-mode-host"
-            shutil.copy("/bin/sleep", helper)
+            running_helper = oldest / "bin/sleep"
+            shutil.copy("/bin/sleep", running_helper)
             if system.sysname == "Darwin":
                 # A copied macOS system binary cannot run with its platform signature.
                 subprocess.run(
-                    ["/usr/bin/codesign", "--force", "--sign", "-", str(helper)],
+                    [
+                        "/usr/bin/codesign",
+                        "--force",
+                        "--sign",
+                        "-",
+                        str(running_helper),
+                    ],
                     check=True,
                     capture_output=True,
                 )
             # A helper can outlive its parent CLI; retain its whole release.
-            with subprocess.Popen([str(helper), "300"]) as running:
+            # Keep the executable basename as sleep for multicall coreutils builds.
+            with subprocess.Popen([str(running_helper), "300"]) as running:
                 try:
+                    with self.assertRaises(subprocess.TimeoutExpired):
+                        running.wait(timeout=0.2)
                     second, _ = run_installer_in(
                         root, versions[1], **install_options[versions[1]]
                     )
@@ -623,8 +634,12 @@ class InstallShTest(unittest.TestCase):
                             readable, "installer did not attempt retirement"
                         )
                         self.assertEqual(os.read(ready_fd, 128), b"ready\n")
-                        with subprocess.Popen([str(helper), "300"]) as late_helper:
+                        with subprocess.Popen(
+                            [str(running_helper), "300"]
+                        ) as late_helper:
                             try:
+                                with self.assertRaises(subprocess.TimeoutExpired):
+                                    late_helper.wait(timeout=0.2)
                                 os.write(resume_fd, b"continue\n")
                                 raced, _ = installing.result(timeout=30)
                                 self.assertEqual(raced.returncode, 0, raced.stderr)
@@ -690,7 +705,8 @@ class InstallShTest(unittest.TestCase):
             updater_record.parent.mkdir(parents=True)
             updater_record.write_text(
                 json.dumps(
-                    {"pid": os.getpid(), "processStartTime": process_start_time()}
+                    {"pid": os.getpid(), "processStartTime": process_start_time()},
+                    ensure_ascii=False,
                 )
             )
 

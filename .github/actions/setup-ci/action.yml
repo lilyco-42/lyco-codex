@@ -108,6 +108,18 @@ runs:
         echo "$destination" >> "$GITHUB_PATH"
         "$destination/dotslash.exe" --version
 
+    - name: Ensure unzip is available (Windows hosted runners)
+      if: runner.os == 'Windows'
+      shell: bash
+      run: |
+        if ! command -v unzip >/dev/null 2>&1; then
+          choco install unzip --yes --no-progress
+          choco_bin="$(cygpath -u "${ChocolateyInstall:-C:\ProgramData\chocolatey}")/bin"
+          echo "$choco_bin" >> "$GITHUB_PATH"
+          export PATH="$choco_bin:$PATH"
+        fi
+        command -v unzip
+
     - name: Install just
       uses: taiki-e/install-action@4cef1412cce204788f482e778a0b9187f9626a29 # v2.87.21
       with:

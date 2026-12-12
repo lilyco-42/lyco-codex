@@ -162,7 +162,8 @@ async fn helper_target_dies_when_parent_is_killed() -> anyhow::Result<()> {
         .expect("child reports its PID after verifying PDEATHSIG")
         .parse::<libc::pid_t>()?;
     // The fixture child waits on the cleanup pipe while its parent is alive.
-    let child = tokio::io::unix::AsyncFd::new(open_pidfd(pid)?)?;
+    // SAFETY: The OwnedFd returned by open_pidfd remains owned by AsyncFd.
+    let child = unsafe { tokio::io::unix::AsyncFd::register(open_pidfd(pid)?) }?;
     parent.kill().await?;
     let stopped = tokio::time::timeout(Duration::from_secs(5), child.readable()).await;
     drop(cleanup);

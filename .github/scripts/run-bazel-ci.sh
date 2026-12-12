@@ -267,7 +267,12 @@ fi
 
 if [[ "${RUNNER_OS:-}" == "Windows" && $windows_cross_compile -eq 1 ]]; then
   # Bound concurrent native Windows actions to fit the runner.
-  post_config_bazel_args+=(--jobs=8)
+  # Standard GitHub-hosted Windows runners exhausted memory with eight rustc jobs.
+  if [[ "${RUNNER_ENVIRONMENT:-}" == "github-hosted" ]]; then
+    post_config_bazel_args+=(--jobs=2)
+  else
+    post_config_bazel_args+=(--jobs=8)
+  fi
 fi
 
 if [[ -n "${BAZEL_REPO_CONTENTS_CACHE:-}" ]]; then
