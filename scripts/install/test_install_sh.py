@@ -505,7 +505,13 @@ class InstallShTest(unittest.TestCase):
             if system.sysname == "Darwin":
                 # A copied macOS system binary cannot run with its platform signature.
                 subprocess.run(
-                    ["/usr/bin/codesign", "--force", "--sign", "-", str(running_helper)],
+                    [
+                        "/usr/bin/codesign",
+                        "--force",
+                        "--sign",
+                        "-",
+                        str(running_helper),
+                    ],
                     check=True,
                     capture_output=True,
                 )
@@ -628,7 +634,9 @@ class InstallShTest(unittest.TestCase):
                             readable, "installer did not attempt retirement"
                         )
                         self.assertEqual(os.read(ready_fd, 128), b"ready\n")
-                        with subprocess.Popen([str(running_helper), "300"]) as late_helper:
+                        with subprocess.Popen(
+                            [str(running_helper), "300"]
+                        ) as late_helper:
                             try:
                                 with self.assertRaises(subprocess.TimeoutExpired):
                                     late_helper.wait(timeout=0.2)

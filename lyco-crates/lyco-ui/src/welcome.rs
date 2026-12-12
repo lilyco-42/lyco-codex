@@ -5,12 +5,16 @@
 //!   Braille 线稿百合花（替代 Codex/GPT 圆环）。
 //! - 当用户输入 `/qr` 或 `/二维码`（或触发边缘交互）时，按需调用 `render_qr_card` 展开官网二维码。
 
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use unicode_width::UnicodeWidthChar;
+use unicode_width::UnicodeWidthStr;
 
-use crate::brand::BrandConfig;
-use crate::lily::{LilyCanvas, LilyStyle, render_lily};
-use crate::qr::{QrOptions, render_qr};
 use crate::UiError;
+use crate::brand::BrandConfig;
+use crate::lily::LilyCanvas;
+use crate::lily::LilyStyle;
+use crate::lily::render_lily;
+use crate::qr::QrOptions;
+use crate::qr::render_qr;
 
 /// 会话必要信息摘要（仅 4 字段，严格克制噪音）。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,7 +66,12 @@ pub fn render_welcome(
         clamped,
     ));
     out.push(truncate_display(
-        &format!("   {}  ·  {}  ·  {}", summary.directory, summary.model, strip_scheme(&summary.endpoint)),
+        &format!(
+            "   {}  ·  {}  ·  {}",
+            summary.directory,
+            summary.model,
+            strip_scheme(&summary.endpoint)
+        ),
         clamped,
     ));
     out.push(String::new());
@@ -76,12 +85,11 @@ pub fn render_welcome(
         WelcomeLayout::ArchitecturalWide => {
             render_lily(LilyCanvas::ARCHITECTURAL, LilyStyle::SignatureArt)
         }
-        WelcomeLayout::CompactSingle => {
-            render_lily(LilyCanvas::COMPACT, LilyStyle::BrailleLineArt)
-        }
-        WelcomeLayout::MinimalNarrow => {
-            render_lily(LilyCanvas::new(clamped.min(24), 12), LilyStyle::BrailleLineArt)
-        }
+        WelcomeLayout::CompactSingle => render_lily(LilyCanvas::COMPACT, LilyStyle::BrailleLineArt),
+        WelcomeLayout::MinimalNarrow => render_lily(
+            LilyCanvas::new(clamped.min(24), 12),
+            LilyStyle::BrailleLineArt,
+        ),
     };
     for line in lily {
         out.push(center_text(&line, clamped));
@@ -95,7 +103,9 @@ pub fn render_qr_card(brand: &BrandConfig, width: usize) -> Result<Vec<String>, 
     let qr_lines = render_qr(&brand.website_url, QrOptions::default())?;
     let qr_w = qr_lines.first().map_or(0, |l| l.width());
     let title = format!("{} · {}", brand.name, brand.website_label);
-    let inner_w = qr_w.max(title.width()).min(width.saturating_sub(4).max(qr_w));
+    let inner_w = qr_w
+        .max(title.width())
+        .min(width.saturating_sub(4).max(qr_w));
 
     let mut out = Vec::with_capacity(qr_lines.len() + 4);
     out.push(format!("┌{}┐", "─".repeat(inner_w + 2)));
@@ -167,7 +177,11 @@ mod tests {
         assert!(joined.contains("LYCO"));
         assert!(joined.contains("稳定 · 安全 · 性能 · 可信"));
         assert!(joined.contains("/qr"));
-        assert!(joined.chars().any(|c| ('\u{2801}'..='\u{28FF}').contains(&c)));
+        assert!(
+            joined
+                .chars()
+                .any(|c| ('\u{2801}'..='\u{28FF}').contains(&c))
+        );
         // 初始页不应常驻厚重半块 QR 矩阵
         assert!(!joined.contains("████████"));
         for line in &lines {
@@ -193,7 +207,9 @@ mod tests {
         assert!(joined.contains("Stable · Secure · Fast · Trusted"));
         assert!(joined.contains("/lang"));
         assert!(
-            !joined.chars().any(|c| ('\u{4E00}'..='\u{9FFF}').contains(&c)),
+            !joined
+                .chars()
+                .any(|c| ('\u{4E00}'..='\u{9FFF}').contains(&c)),
             "CJK leaked into en-US welcome screen:\n{joined}"
         );
     }
@@ -204,7 +220,11 @@ mod tests {
         for width in [40usize, 58, 76, 96, 120] {
             let lines = render_welcome(&brand, &sample_summary(), width).expect("render");
             for line in &lines {
-                assert!(line.width() <= width, "width={width} overflowed: {}", line.width());
+                assert!(
+                    line.width() <= width,
+                    "width={width} overflowed: {}",
+                    line.width()
+                );
             }
         }
     }

@@ -1,11 +1,15 @@
 //! Lyco 本地工具执行面（继承宿主/Termux 完整 PATH，支持 rg/fd/shell/文件读写/BM25 索引）。
 
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::path::Path;
+use std::path::PathBuf;
+use std::process::Command;
+use std::process::Stdio;
 
 use lyco_config::LycoConfig;
-use lyco_index::{SessionLearner, ToolSearchIndex};
-use serde_json::{Value, json};
+use lyco_index::SessionLearner;
+use lyco_index::ToolSearchIndex;
+use serde_json::Value;
+use serde_json::json;
 
 const MAX_TOOL_OUTPUT_CHARS: usize = 6000;
 

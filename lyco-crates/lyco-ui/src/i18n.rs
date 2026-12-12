@@ -5,7 +5,8 @@
 //! - 支持显式切换（`zh` / `en`）与一键恢复自动跟随（`auto`）；
 //! - 全量词条外置在 `config/i18n/{zh-CN,en-US}.toml`，英文模式严格零中文残留。
 
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::AtomicU8;
+use std::sync::atomic::Ordering;
 
 use serde::Deserialize;
 
@@ -110,7 +111,10 @@ pub fn detect_host_locale() -> Locale {
 /// 纯函数：从 POSIX locale 字符串（如 `zh_CN.UTF-8`、`en_US.UTF-8`）识别语言。
 pub fn parse_env_locale(val: &str) -> Option<Locale> {
     let trimmed = val.trim();
-    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("c") || trimmed.eq_ignore_ascii_case("posix") {
+    if trimmed.is_empty()
+        || trimmed.eq_ignore_ascii_case("c")
+        || trimmed.eq_ignore_ascii_case("posix")
+    {
         return None;
     }
     let lower = trimmed.to_ascii_lowercase();
@@ -158,12 +162,7 @@ impl I18nCatalog {
         self.pillars.join(" · ")
     }
 
-    pub fn format_connected(
-        &self,
-        endpoint: &str,
-        model: &str,
-        tools: usize,
-    ) -> String {
+    pub fn format_connected(&self, endpoint: &str, model: &str, tools: usize) -> String {
         self.connected_banner
             .replace("{endpoint}", endpoint)
             .replace("{model}", model)
@@ -219,9 +218,15 @@ mod tests {
 
     #[test]
     fn parses_explicit_and_auto_preferences() {
-        assert_eq!(LocalePreference::parse("auto"), Some(LocalePreference::Auto));
+        assert_eq!(
+            LocalePreference::parse("auto"),
+            Some(LocalePreference::Auto)
+        );
         assert_eq!(LocalePreference::parse("zh"), Some(LocalePreference::ZhCn));
-        assert_eq!(LocalePreference::parse("en-US"), Some(LocalePreference::EnUs));
+        assert_eq!(
+            LocalePreference::parse("en-US"),
+            Some(LocalePreference::EnUs)
+        );
         assert_eq!(LocalePreference::parse("fr-bad"), None);
     }
 

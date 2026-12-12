@@ -1,4 +1,7 @@
-use lyco_ui::{BrandConfig, SessionSummary, render_qr_card, render_welcome};
+use lyco_ui::BrandConfig;
+use lyco_ui::SessionSummary;
+use lyco_ui::render_qr_card;
+use lyco_ui::render_welcome;
 
 fn main() {
     let brand = BrandConfig::load_default().expect("load default brand.toml");

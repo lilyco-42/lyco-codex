@@ -1,7 +1,8 @@
 //! 凭据解析器：优先读取环境变量，其次安全读取 `~/.dsh/.credentials.yaml` 或 `~/.config/lyco/credentials.toml`。
 //! 严禁把明文密钥打印到日志或终端。
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
 /// 按优先级查找 `dev.lain42.top/relay/v1` 可用的 API Key。
 pub fn resolve_api_key(override_key: Option<&str>) -> Option<String> {
@@ -38,15 +39,13 @@ fn lookup_key_in_file(path: &Path, key_name: &str) -> Option<String> {
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
-        let rest = trimmed
-            .strip_prefix(key_name)
-            .and_then(|r| r.trim_start().strip_prefix(':').or_else(|| r.trim_start().strip_prefix('=')));
+        let rest = trimmed.strip_prefix(key_name).and_then(|r| {
+            r.trim_start()
+                .strip_prefix(':')
+                .or_else(|| r.trim_start().strip_prefix('='))
+        });
         if let Some(raw_val) = rest {
-            let clean = raw_val
-                .trim()
-                .trim_matches('"')
-                .trim_matches('\'')
-                .trim();
+            let clean = raw_val.trim().trim_matches('"').trim_matches('\'').trim();
             if !clean.is_empty() {
                 return Some(clean.to_string());
             }
