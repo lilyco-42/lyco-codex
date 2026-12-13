@@ -72,7 +72,11 @@ async fn installed_extension_exposes_and_invokes_history_notes_tools() -> TestRe
         .codex_home(codex_home.path().to_path_buf())
         .build()
         .await?;
-    config.model_provider.base_url = Some(format!("{}/backend-api/codex", server.uri()));
+    config.model_provider = ModelProviderInfo::create_openai_provider(Some(format!(
+        "{}/backend-api/codex",
+        server.uri()
+    )));
+    assert!(config.model_provider.is_openai());
     config.token_budget = Some(TokenBudgetConfig {
         use_history_notes_extension: true,
         ..TokenBudgetConfig::default()
@@ -91,6 +95,7 @@ async fn installed_extension_exposes_and_invokes_history_notes_tools() -> TestRe
     );
     let auth_manager =
         AuthManager::from_auth_for_testing(CodexAuth::Headers(AuthHeaders::new(headers)));
+    assert!(auth_manager.current_auth_uses_codex_backend());
     let mut builder = ExtensionRegistryBuilder::<Config>::new();
     install(&mut builder, auth_manager);
     let registry = builder.build();

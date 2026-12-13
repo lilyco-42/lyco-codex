@@ -30,6 +30,9 @@ jobs:
         run: test "$BAZEL_RESULT" = success
 
   blob-size-policy:
+    permissions:
+      actions: read
+      contents: read
     name: Blob size policy
     uses: ./.github/workflows/blob-size-policy.yml
     secrets: inherit
