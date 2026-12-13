@@ -731,6 +731,26 @@ fn map_api_error_preserves_misalignment_details_from_wrapped_websocket_error() {
 }
 
 #[test]
+fn map_api_error_recognizes_lyco_context_overflow() {
+    for body in [
+        r#"{"ok":false,"code":"context_length_exceeded","message":"Input too long"}"#,
+        r#"{"ok":false,"code":"invalid_input","detail":"invalid_input: context_length_exceeded: maximum context length"}"#,
+    ] {
+        let err = map_api_error(ApiError::Transport(TransportError::Http {
+            retry_after: None,
+            status: http::StatusCode::BAD_REQUEST,
+            url: None,
+            headers: None,
+            body: Some(body.into()),
+        }));
+        assert!(matches!(
+            err.details(),
+            CodexErrorDetails::ContextWindowExceeded
+        ));
+    }
+}
+
+#[test]
 fn map_api_error_keeps_other_400_errors_generic() {
     for code in ["invalid_request", "some_other_policy"] {
         let body = serde_json::json!({

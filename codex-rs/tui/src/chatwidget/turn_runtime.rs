@@ -105,6 +105,7 @@ impl ChatWidget {
         self.quit_shortcut_key = None;
         self.update_task_running_state();
         self.bottom_pane.ensure_status_indicator();
+        self.bottom_pane.reset_oorda_stage();
         self.bottom_pane.reset_status_timer(Duration::ZERO);
         self.status_state.retry_status_header = None;
         self.clear_active_hook_cell();

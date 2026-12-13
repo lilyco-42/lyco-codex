@@ -9,6 +9,8 @@ use codex_utils_path_uri::LegacyAppPathString;
 
 impl ChatWidget {
     pub(super) fn on_patch_apply_begin(&mut self, changes: HashMap<PathBuf, FileChange>) {
+        self.bottom_pane
+            .set_oorda_stage(crate::oorda_lily::OordaStage::Act);
         self.add_to_history(history_cell::new_patch_event(changes, &self.config.cwd));
     }
 
@@ -85,6 +87,8 @@ impl ChatWidget {
     }
 
     pub(super) fn on_web_search_begin(&mut self, call_id: String) {
+        self.bottom_pane
+            .set_oorda_stage(crate::oorda_lily::OordaStage::Research);
         self.flush_answer_stream_with_separator();
         self.flush_active_cell();
         self.transcript.active_cell = Some(Box::new(history_cell::new_active_web_search_call(
@@ -320,6 +324,8 @@ impl ChatWidget {
                 self.handle_command_execution_started_now(item);
             }
             item @ ThreadItemPayload::McpToolCall { .. } => {
+                self.bottom_pane
+                    .set_oorda_stage(crate::oorda_lily::OordaStage::Research);
                 self.handle_mcp_tool_call_started_now(item);
             }
             item @ ThreadItemPayload::DynamicToolCall { .. } => {

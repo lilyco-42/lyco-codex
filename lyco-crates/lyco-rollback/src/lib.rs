@@ -4,10 +4,12 @@
 //! 当仓库未初始化 `jj` 或本机未安装 `jj` 时，自动优雅降级到 `git`
 //! （使用独立 ref/commit 快照，不污染正常开发分支的远程推送历史）。
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 use std::process::Command;
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+use serde::Serialize;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -114,10 +116,7 @@ impl RollbackManager {
 
     fn snapshot_jj(&self, message: &str) -> Result<String, RollbackError> {
         self.run("jj", &["describe", "-m", message])?;
-        let rev = self.run(
-            "jj",
-            &["log", "-r", "@", "--no-graph", "-T", "change_id"],
-        )?;
+        let rev = self.run("jj", &["log", "-r", "@", "--no-graph", "-T", "change_id"])?;
         self.run("jj", &["new"])?;
         Ok(rev.trim().to_string())
     }
@@ -194,7 +193,8 @@ fn tool_available(name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::time::SystemTime;
+    use std::time::UNIX_EPOCH;
 
     fn make_temp_git_repo() -> PathBuf {
         let nanos = SystemTime::now()
@@ -223,7 +223,10 @@ mod tests {
         let dir = make_temp_git_repo();
         let file = dir.join("main.rs");
         std::fs::write(&file, "fn main() { println!(\"v1\"); }\n").expect("write v1");
-        let _ = Command::new("git").args(["add", "."]).current_dir(&dir).status();
+        let _ = Command::new("git")
+            .args(["add", "."])
+            .current_dir(&dir)
+            .status();
         let _ = Command::new("git")
             .args(["commit", "-m", "initial"])
             .current_dir(&dir)
@@ -234,7 +237,11 @@ mod tests {
 
         let snap1 = mgr.snapshot_turn("t1", "before agent edit").expect("snap1");
         std::fs::write(&file, "fn main() { println!(\"broken v2\"); }\n").expect("write v2");
-        assert!(std::fs::read_to_string(&file).expect("read").contains("broken v2"));
+        assert!(
+            std::fs::read_to_string(&file)
+                .expect("read")
+                .contains("broken v2")
+        );
 
         mgr.rollback_to(&snap1.revision).expect("rollback to snap1");
         assert_eq!(

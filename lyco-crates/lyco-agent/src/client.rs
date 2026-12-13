@@ -4,8 +4,10 @@
 use std::time::Duration;
 
 use reqwest::blocking::Client;
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde::Deserialize;
+use serde::Serialize;
+use serde_json::Value;
+use serde_json::json;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -22,7 +24,9 @@ pub enum AgentError {
     #[error("响应 JSON 解析失败: {0}")]
     Parse(String),
 
-    #[error("未找到 API Key：请设置 DEVLAIN42_API_KEY / LYCO_API_KEY 或写入 ~/.dsh/.credentials.yaml")]
+    #[error(
+        "未找到 API Key：请设置 DEVLAIN42_API_KEY / LYCO_API_KEY 或写入 ~/.dsh/.credentials.yaml"
+    )]
     MissingApiKey,
 }
 
@@ -84,7 +88,8 @@ impl RelayClient {
         if !(200..300).contains(&status) {
             return Err(AgentError::Upstream { status, body: text });
         }
-        let val: Value = serde_json::from_str(&text).map_err(|e| AgentError::Parse(e.to_string()))?;
+        let val: Value =
+            serde_json::from_str(&text).map_err(|e| AgentError::Parse(e.to_string()))?;
         let ids = val
             .get("data")
             .and_then(Value::as_array)

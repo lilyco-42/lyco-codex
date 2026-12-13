@@ -1625,6 +1625,12 @@ impl App {
                 rendered_area = area;
                 let widget_area = frame.area();
                 chat_widget.render(widget_area, frame.buffer);
+                crate::oorda_lily::render_lily_backdrop(
+                    widget_area,
+                    frame.buffer,
+                    self.chat_widget.oorda_tracker(),
+                    Instant::now(),
+                );
                 if let Some(previews) = &self.chat_widget.composer_images {
                     frame.image_placements = previews.placements.take();
                 }

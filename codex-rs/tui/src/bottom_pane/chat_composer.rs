@@ -10,6 +10,7 @@
 //! clicks preserve selected draft text.
 //! Local recall retains full draft metadata for composer submissions and accepted command-line
 //! initial prompts; transcript replay seeds earlier prompts separately.
+//! Provider setup arguments are omitted from recall because older versions accepted inline keys.
 //! When enabled, fullscreen right-click paste requires an editable composer without a selection,
 //! search, or blocking view. The app reads clipboard text asynchronously and delivers a normal
 //! paste only while the same thread, draft, and cursor remain eligible. Intervening input or focus
@@ -3602,9 +3603,15 @@ impl ChatComposer {
     ///
     /// Staging snapshots the rich composer state before the textarea is cleared. `ChatWidget`
     /// commits the staged entry after dispatch so command recall follows the submitted text, not
-    /// the command outcome.
+    /// the command outcome. Provider setup arguments are omitted from recall because older
+    /// versions accepted a key as an inline argument.
     fn stage_slash_command_history(&mut self, command: &SlashCommandItem) {
         if matches!(command, SlashCommandItem::Builtin(SlashCommand::Clear)) {
+            return;
+        }
+        if matches!(command, SlashCommandItem::Builtin(SlashCommand::Provider))
+            && self.draft.textarea.text().split_whitespace().count() > 2
+        {
             return;
         }
         self.stage_slash_command_history_text(self.draft.textarea.text().trim().to_string());

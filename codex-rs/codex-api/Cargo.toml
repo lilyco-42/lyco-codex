@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+# Reuse the relay's battle-tested Responses<->Chat protocol bridge so
+# third-party providers that only expose /chat/completions work with lyco.
+relay-protocol = { git = "https://github.com/Lyco-team/lilyco-relay.git", rev = "875b6abc7aa1cf43573cbf44d6cf632c339f8d98" }
+async-stream = { workspace = true }
 async-channel = { workspace = true }
 base64 = { workspace = true }
 bytes = { workspace = true }

@@ -3,8 +3,9 @@
 //! 采用 Unicode `Dense1x2` 半块（`▀▄█ `）编码，21×21 标准版本仅占 11 行终端高度，
 //! 保留最小静区（quiet zone）确保手机相机秒扫识别。
 
+use qrcode::EcLevel;
+use qrcode::QrCode;
 use qrcode::render::unicode;
-use qrcode::{EcLevel, QrCode};
 
 use crate::UiError;
 
@@ -64,7 +65,11 @@ mod tests {
         let lines = render_qr("https://dev.lain42.top", QrOptions::default())
             .expect("encode dev.lain42.top");
         // 22 字节 URL 对应 QR Version 2 (25×25) + 标准 4 模块静区 = 33×33 → 半块 17 行
-        assert!(lines.len() >= 11 && lines.len() <= 18, "rows={}", lines.len());
+        assert!(
+            lines.len() >= 11 && lines.len() <= 18,
+            "rows={}",
+            lines.len()
+        );
         let expected_w = lines[0].width();
         assert!(expected_w >= 21, "width={expected_w}");
         for line in &lines {

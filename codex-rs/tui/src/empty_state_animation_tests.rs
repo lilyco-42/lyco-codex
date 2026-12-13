@@ -1,5 +1,6 @@
 //! Logo visibility, theme contrast, placement, and redraw lifecycle tests.
 
+use super::lighting::Lighting;
 use super::*;
 use crossterm::event::KeyModifiers;
 use pretty_assertions::assert_eq;

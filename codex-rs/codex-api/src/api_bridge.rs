@@ -150,6 +150,18 @@ fn map_api_error_details(err: ApiError) -> CodexErr {
                 if let Some(error) = parse_terminal_provider_error(provider_error, Some(status)) {
                     return map_api_error_details(error);
                 }
+                if status == http::StatusCode::BAD_REQUEST
+                    && let Some(body) = parsed_body.as_ref()
+                    && (body.get("code").and_then(Value::as_str) == Some("context_length_exceeded")
+                        || body
+                            .get("detail")
+                            .and_then(Value::as_str)
+                            .is_some_and(|detail| {
+                                detail.starts_with("invalid_input: context_length_exceeded:")
+                            }))
+                {
+                    return CodexErr::ContextWindowExceeded;
+                }
 
                 if status == http::StatusCode::SERVICE_UNAVAILABLE
                     && let Some(error) = provider_error

@@ -273,7 +273,7 @@ fn user_message_accent_color_for(
     let preferred = if background.is_some_and(is_light) {
         LIGHT_BG_ACCENT_RGB
     } else {
-        UI_ACCENT
+        crate::oorda_lily::active_accent_rgb()
     };
     let surface = background.and_then(|background| {
         match crate::terminal_palette::best_color_for_level(user_message_bg_rgb(background), level)
@@ -332,7 +332,7 @@ fn accent_color_for(terminal_bg: Option<(u8, u8, u8)>) -> Color {
     let preferred = if terminal_bg.is_some_and(is_light) {
         LIGHT_BG_ACCENT_RGB
     } else {
-        UI_ACCENT
+        crate::oorda_lily::active_accent_rgb()
     };
     contrast::foreground(preferred, terminal_bg, effective_stdout_color_level())
 }

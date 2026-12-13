@@ -2,8 +2,9 @@
 
 use serde::Deserialize;
 
-use crate::i18n::{I18nCatalog, Locale};
 use crate::UiError;
+use crate::i18n::I18nCatalog;
+use crate::i18n::Locale;
 
 const DEFAULT_BRAND_TOML: &str = include_str!("../config/brand.toml");
 

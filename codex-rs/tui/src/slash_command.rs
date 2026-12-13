@@ -12,6 +12,7 @@ use strum_macros::IntoStaticStr;
 pub enum SlashCommand {
     // DO NOT ALPHA-SORT! Enum order is presentation order in the popup, so
     // more frequently used commands should be listed first.
+    #[strum(to_string = "model", serialize = "模型")]
     Model,
     Presets,
     Daybreak,
@@ -67,6 +68,8 @@ pub enum SlashCommand {
     Lang,
     #[strum(to_string = "provider", serialize = "供应商")]
     Provider,
+    #[strum(to_string = "skin", serialize = "皮肤")]
+    Skin,
     Rollback,
     Trust,
     Usage,
@@ -136,6 +139,9 @@ impl SlashCommand {
             SlashCommand::Qr => "expand Lyco official website QR code (dev.lain42.top)",
             SlashCommand::Lang => "switch UI language (auto | zh | en | status)",
             SlashCommand::Provider => "switch model provider (list | status | provider id)",
+            SlashCommand::Skin => {
+                "switch TUI skin pack (list | lily-ink | lily-pure | minimal | <custom>)"
+            }
             SlashCommand::Rollback => "snapshot or roll back conversation changes via jj/git",
             SlashCommand::Trust => "verify 3rd-party model identity & telemetry/free-tier status",
             SlashCommand::Usage => "view account usage or use a usage limit reset",
@@ -210,6 +216,7 @@ impl SlashCommand {
                 | SlashCommand::Qr
                 | SlashCommand::Lang
                 | SlashCommand::Provider
+                | SlashCommand::Skin
                 | SlashCommand::Rollback
                 | SlashCommand::Trust
                 | SlashCommand::Usage
@@ -240,6 +247,7 @@ impl SlashCommand {
                 | SlashCommand::Qr
                 | SlashCommand::Lang
                 | SlashCommand::Provider
+                | SlashCommand::Skin
                 | SlashCommand::Rollback
                 | SlashCommand::Trust
                 | SlashCommand::Usage
@@ -281,6 +289,7 @@ impl SlashCommand {
                 | SlashCommand::Qr
                 | SlashCommand::Lang
                 | SlashCommand::Provider
+                | SlashCommand::Skin
                 | SlashCommand::Rollback
                 | SlashCommand::Trust
                 | SlashCommand::Rollout
@@ -335,6 +344,7 @@ impl SlashCommand {
             | SlashCommand::Qr
             | SlashCommand::Lang
             | SlashCommand::Provider
+            | SlashCommand::Skin
             | SlashCommand::Rollback
             | SlashCommand::Trust
             | SlashCommand::Usage

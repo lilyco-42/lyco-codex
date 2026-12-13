@@ -14,7 +14,11 @@ pub fn find_codex_home() -> std::io::Result<AbsolutePathBuf> {
     let codex_home_env = std::env::var("LYCO_HOME")
         .ok()
         .filter(|val| !val.is_empty())
-        .or_else(|| std::env::var("CODEX_HOME").ok().filter(|val| !val.is_empty()));
+        .or_else(|| {
+            std::env::var("CODEX_HOME")
+                .ok()
+                .filter(|val| !val.is_empty())
+        });
     find_codex_home_from_env(codex_home_env.as_deref())
 }
 

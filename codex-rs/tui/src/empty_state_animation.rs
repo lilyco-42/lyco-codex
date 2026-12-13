@@ -264,7 +264,10 @@ impl EmptyStateAnimation {
         let offset_x = area.width.saturating_sub(art_w) / 2;
 
         for (row_idx, line) in lily_lines.iter().enumerate() {
-            let y = area.y.saturating_add(offset_y).saturating_add(row_idx as u16);
+            let y = area
+                .y
+                .saturating_add(offset_y)
+                .saturating_add(row_idx as u16);
             if y >= area.bottom() {
                 break;
             }
@@ -272,7 +275,10 @@ impl EmptyStateAnimation {
                 if ch == ' ' || ch == '\u{2800}' {
                     continue;
                 }
-                let x = area.x.saturating_add(offset_x).saturating_add(col_idx as u16);
+                let x = area
+                    .x
+                    .saturating_add(offset_x)
+                    .saturating_add(col_idx as u16);
                 if x >= area.right() {
                     break;
                 }

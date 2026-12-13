@@ -1053,7 +1053,12 @@ impl OpenAiModelsManager {
 
     // A runtime opt-out must hide catalogs fetched before the flag was disabled, too.
     fn api_key_discovery_disabled(&self) -> bool {
-        if self.endpoint_client.supports_gateway_catalog() {
+        // Implicit gateway catalogs authenticate with their gateway session rather than
+        // API-key discovery. Explicit provider catalogs still honor the live opt-out so a
+        // runtime disable cannot keep serving the catalog fetched while it was enabled.
+        if self.endpoint_client.supports_gateway_catalog()
+            && !matches!(self.catalog_source, CatalogSource::ExplicitProvider(_))
+        {
             return false;
         }
         self.uses_api_key_auth()

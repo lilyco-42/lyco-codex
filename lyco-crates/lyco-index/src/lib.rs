@@ -7,8 +7,12 @@
 use std::collections::BTreeMap;
 use std::process::Command;
 
-use bm25::{Document, Language, SearchEngine, SearchEngineBuilder};
-use serde::{Deserialize, Serialize};
+use bm25::Document;
+use bm25::Language;
+use bm25::SearchEngine;
+use bm25::SearchEngineBuilder;
+use serde::Deserialize;
+use serde::Serialize;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -83,11 +87,10 @@ impl ToolSearchIndex {
         let corpus: Vec<Document<usize>> = available
             .iter()
             .enumerate()
-            .map(|(idx, doc)| {
-                Document::new(idx, format!("{} {}", doc.name, doc.help_excerpt))
-            })
+            .map(|(idx, doc)| Document::new(idx, format!("{} {}", doc.name, doc.help_excerpt)))
             .collect();
-        let engine = SearchEngineBuilder::<usize>::with_documents(Language::English, corpus).build();
+        let engine =
+            SearchEngineBuilder::<usize>::with_documents(Language::English, corpus).build();
         Self {
             docs: available,
             engine,
@@ -154,7 +157,11 @@ impl SessionLearner {
     /// 返回按调用次数降序排列的高频命令列表。
     pub fn top_commands(&self, limit: usize) -> Vec<CommandStat> {
         let mut items: Vec<CommandStat> = self.stats.values().cloned().collect();
-        items.sort_by(|a, b| b.calls.cmp(&a.calls).then_with(|| a.command.cmp(&b.command)));
+        items.sort_by(|a, b| {
+            b.calls
+                .cmp(&a.calls)
+                .then_with(|| a.command.cmp(&b.command))
+        });
         items.truncate(limit);
         items
     }
@@ -184,7 +191,10 @@ mod tests {
             .expect("probe tools");
         assert!(docs.iter().any(|d| d.name == "cargo" && d.available));
         assert!(docs.iter().any(|d| d.name == "git" && d.available));
-        assert!(docs.iter().any(|d| d.name == "nonexistent_lyco_xyz" && !d.available));
+        assert!(
+            docs.iter()
+                .any(|d| d.name == "nonexistent_lyco_xyz" && !d.available)
+        );
 
         let index = ToolSearchIndex::build(docs);
         assert!(index.indexed_count() >= 2);

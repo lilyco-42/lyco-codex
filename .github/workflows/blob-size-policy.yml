@@ -10,13 +10,17 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: openai/fence@e017427978b91977d79a3023842166ab79b5b816 # pin@v0.12.2
-        with:
-          mode: audit
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      # Fence is an OpenAI-internal audit that requires a privileged mount. The
+      # public fork cannot provision it, so keep the policy check portable here.
+      - uses: openai/fence@e017427978b91977d79a3023842166ab79b5b816 # pin@v0.12.2
+        if: ${{ github.repository == 'openai/codex' }}
+        with:
+          mode: audit
 
       - name: Determine comparison range
         id: range

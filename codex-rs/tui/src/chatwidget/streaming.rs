@@ -441,6 +441,8 @@ impl ChatWidget {
     pub(super) fn on_agent_reasoning_delta(&mut self, delta: String) {
         // Accumulate the current reasoning block for history and activity text.
         self.reasoning_buffer.push_str(&delta);
+        self.bottom_pane
+            .set_oorda_stage(crate::oorda_lily::OordaStage::Orient);
 
         if self.safety_buffering_is_waiting() {
             return;

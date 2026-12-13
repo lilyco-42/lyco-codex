@@ -2,7 +2,8 @@
 //! 1. 第三方模型真身核验：对比 `lilyco-relay` 高频模型特征词库识别对方实际模型家族，检测挂羊头卖狗肉。
 //! 2. 供应链许可证红线审计：拒绝 AGPL/GPL 等传染性许可证混入核心依赖。
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+use serde::Serialize;
 use thiserror::Error;
 
 const DEFAULT_FINGERPRINTS_TOML: &str = include_str!("../config/fingerprints.toml");
