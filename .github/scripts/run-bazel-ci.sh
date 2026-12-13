@@ -275,6 +275,11 @@ if [[ "${RUNNER_OS:-}" == "Windows" && $windows_cross_compile -eq 1 ]]; then
   fi
 fi
 
+if [[ "${RUNNER_OS:-}" == "Linux" && "${RUNNER_ENVIRONMENT:-}" == "github-hosted" ]]; then
+  # Keep V8/ICU C++ compilation within the memory budget of standard hosted runners.
+  post_config_bazel_args+=(--jobs=4)
+fi
+
 if [[ -n "${BAZEL_REPO_CONTENTS_CACHE:-}" ]]; then
   # Windows self-hosted runners can run multiple Bazel jobs concurrently. Give
   # each job its own repo contents cache so they do not fight over the shared
