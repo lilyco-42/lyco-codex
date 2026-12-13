@@ -108,22 +108,17 @@ runs:
         echo "$destination" >> "$GITHUB_PATH"
         "$destination/dotslash.exe" --version
 
-    # taiki-e/install-action extracts the Windows zip with `unzip`, which is
-    # present on self-hosted Git Bash images but missing from some hosted
-    # Windows images.
-    - name: Ensure unzip is available (Windows)
+    - name: Ensure unzip is available (Windows hosted runners)
       if: runner.os == 'Windows'
-      shell: pwsh
+      shell: bash
       run: |
-        if (Get-Command unzip -ErrorAction SilentlyContinue) {
-          exit 0
-        }
-        choco install unzip --no-progress -y
-        $env:Path = "$env:ProgramData\chocolatey\bin;$env:Path"
-        "$env:ProgramData\chocolatey\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-        if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) {
-          throw "unzip is still unavailable after installing it"
-        }
+        if ! command -v unzip >/dev/null 2>&1; then
+          choco install unzip --yes --no-progress
+          choco_bin="$(cygpath -u "${ChocolateyInstall:-C:\ProgramData\chocolatey}")/bin"
+          echo "$choco_bin" >> "$GITHUB_PATH"
+          export PATH="$choco_bin:$PATH"
+        fi
+        command -v unzip
 
     - name: Install just
       uses: taiki-e/install-action@4cef1412cce204788f482e778a0b9187f9626a29 # v2.87.21
