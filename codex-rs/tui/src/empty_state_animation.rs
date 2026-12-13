@@ -25,7 +25,6 @@ pub(crate) use policy::Presentation;
 pub(crate) use policy::is_startup_cell;
 use renderer::MAX_COLUMNS;
 use renderer::MAX_ROWS;
-use renderer::Renderer;
 
 pub(crate) const FRAME_INTERVAL: Duration = Duration::from_millis(/*millis*/ 50);
 // The preview's first visible pose (10.8s / 7.2s), also the start of an idle-screen replay.
@@ -46,7 +45,6 @@ pub(crate) struct EmptyStateAnimation {
     static_mark: Option<bool>,
     opacity: f32,
     fade_from: f32,
-    renderer: Option<Renderer>,
     measured_screen: Size,
     stage: Option<Rect>,
     replaying: bool,
