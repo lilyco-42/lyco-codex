@@ -11,6 +11,7 @@ use super::geometry::FIELDS;
 use super::geometry::GRID;
 use super::geometry::STEP;
 use super::lighting::Lighting;
+use super::{MAX_COLUMNS, MAX_ROWS};
 
 const DOT_BITS: [u8; 8] = [1, 8, 2, 16, 4, 32, 64, 128];
 // First three mulberry32 samples with the reference's seed 3371.
