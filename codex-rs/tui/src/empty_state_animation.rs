@@ -1,10 +1,14 @@
 //! The blossom welcome animation for onboarding, with a full-color final pose.
 //! Visible time pauses while hidden. Fresh conversations start settled and can replay on a click.
 
+#[cfg(test)]
 mod geometry;
+#[cfg(test)]
 mod lighting;
+#[cfg(test)]
 mod paths;
 mod policy;
+#[cfg(test)]
 mod renderer;
 mod sequence;
 
@@ -23,8 +27,11 @@ use crate::motion::MotionMode;
 use crate::terminal_palette;
 pub(crate) use policy::Presentation;
 pub(crate) use policy::is_startup_cell;
-use renderer::MAX_COLUMNS;
-use renderer::MAX_ROWS;
+#[cfg(test)]
+use renderer::Renderer;
+
+const MAX_COLUMNS: u16 = 60;
+const MAX_ROWS: u16 = 24;
 
 pub(crate) const FRAME_INTERVAL: Duration = Duration::from_millis(/*millis*/ 50);
 // The preview's first visible pose (10.8s / 7.2s), also the start of an idle-screen replay.
