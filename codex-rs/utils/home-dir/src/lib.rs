@@ -61,9 +61,19 @@ fn find_codex_home_from_env(codex_home_env: Option<&str>) -> std::io::Result<Abs
                     "Could not find home directory",
                 )
             })?;
-            p.push(".lyco");
+            p = default_home(p);
             AbsolutePathBuf::from_absolute_path(p)
         }
+    }
+}
+
+// CC Switch writes the active Codex configuration to ~/.codex.
+fn default_home(home: PathBuf) -> PathBuf {
+    let codex = home.join(".codex");
+    if home.join(".cc-switch/cc-switch.db").is_file() && codex.join("config.toml").is_file() {
+        codex
+    } else {
+        home.join(".lyco")
     }
 }
 
@@ -76,6 +86,19 @@ mod tests {
     use std::fs;
     use std::io::ErrorKind;
     use tempfile::TempDir;
+
+    #[test]
+    fn cc_switch_default_home_requires_active_config() {
+        let temp = TempDir::new().unwrap();
+        let home = temp.path();
+        assert_eq!(super::default_home(home.to_path_buf()), home.join(".lyco"));
+        fs::create_dir(home.join(".cc-switch")).unwrap();
+        fs::write(home.join(".cc-switch/cc-switch.db"), "").unwrap();
+        fs::create_dir(home.join(".codex")).unwrap();
+        assert_eq!(super::default_home(home.to_path_buf()), home.join(".lyco"));
+        fs::write(home.join(".codex/config.toml"), "").unwrap();
+        assert_eq!(super::default_home(home.to_path_buf()), home.join(".codex"));
+    }
 
     #[test]
     fn find_codex_home_env_missing_path_is_fatal() {
@@ -132,7 +155,7 @@ mod tests {
         let resolved =
             find_codex_home_from_env(/*codex_home_env*/ None).expect("default CODEX_HOME");
         let mut expected = home_dir().expect("home dir");
-        expected.push(".lyco");
+        expected = super::default_home(expected);
         let expected = AbsolutePathBuf::from_absolute_path(expected).expect("absolute home");
         assert_eq!(resolved, expected);
     }

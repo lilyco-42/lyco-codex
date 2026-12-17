@@ -1,0 +1,36 @@
+name: Lyco native build
+on:
+  push:
+    branches: [fix/cc-switch-native]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: codex-rs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.99.1
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y clang lld pkg-config libssl-dev protobuf-compiler
+      - name: Test home selection
+        run: cargo test --locked -p codex-utils-home-dir --lib
+      - name: Build native CLI
+        env:
+          CARGO_PROFILE_RELEASE_DEBUG: "0"
+          CARGO_PROFILE_RELEASE_LTO: "false"
+        run: cargo build --locked --release -p codex-cli --bin codex
+      - name: Smoke test and package
+        run: |
+          target/release/codex --version
+          mkdir -p dist
+          cp target/release/codex dist/lyco
+          tar -czf lyco-linux-x86_64.tar.gz -C dist lyco
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lyco-native-linux-x86_64
+          path: codex-rs/lyco-linux-x86_64.tar.gz

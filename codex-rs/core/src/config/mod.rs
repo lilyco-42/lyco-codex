@@ -4300,7 +4300,13 @@ impl Config {
         let mut model_provider_id = config_layer_stack.required_model_provider().map(str::to_string)
             .or(model_provider)
             .or(cfg.model_provider)
-            .unwrap_or_else(|| LYCO_PROVIDER_ID.to_owned());
+            .unwrap_or_else(|| {
+                if codex_home.as_path().file_name().is_some_and(|name| name == ".codex") {
+                    OPENAI_PROVIDER_ID.to_owned()
+                } else {
+                    LYCO_PROVIDER_ID.to_owned()
+                }
+            });
         // A saved selection can name a provider defined only by the required server.
         // Use the local default to fetch policy. Sessions require the applied bundle
         // and resolve the original selection again against its providers.
